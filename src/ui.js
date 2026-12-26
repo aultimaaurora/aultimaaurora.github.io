@@ -522,7 +522,7 @@
     var a = G.data.lore.areas[id], v = el('div', 'viagem', null, app);
     for (var i = 0; i < 4; i++) el('i', null, null, v).style.animationDelay = (i * 0.12) + 's';
     for (var k = 0; k < 18; k++) { var r = el('b', null, null, v); r.style.transform = 'rotate(' + (k * 20 + Math.random() * 12) + 'deg)'; r.appendChild(document.createElement('u')).style.animationDelay = (Math.random() * 0.5) + 's'; }
-    el('small', null, 'Você chegou a', v);
+    el('small', null, 'Viajando para', v);
     el('h2', null, (a && a.name) || 'um novo lugar', v);
     setTimeout(function () { v.remove(); }, 1800);
   }
