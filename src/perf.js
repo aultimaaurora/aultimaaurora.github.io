@@ -1,11 +1,12 @@
 /* perf.js: ajusta a qualidade sozinho para o jogo ficar liso em qualquer celular */
 (function () {
   'use strict';
-  var G = window.G, KEY = 'aurora.qualidade';
+  var G = window.G, KEY = 'aurora.qualidade2';
   /* res = resolução máxima do 3D; parts = quantidade de partículas; luz = véu de sol e bordas */
-  var NIVEIS = [{ res: 0.55, parts: 0.3 }, { res: 0.75, parts: 0.5 }, { res: 1, parts: 0.75, luz: true },
-    { res: 1.35, parts: 1, luz: true }, { res: 1.7, parts: 1.25, luz: true }, { res: 2, parts: 1.5, luz: true }];
-  var nivel = 3, antes = 0, soma = 0, n = 0, menor = 100, pausa = 2, bons = 0;
+  /* a imagem nunca fica embaçada: primeiro reduz partículas e luzes, a resolução só em último caso */
+  var NIVEIS = [{ res: 1.35, parts: 0.3 }, { res: 1.6, parts: 0.45 }, { res: 2, parts: 0.55 },
+    { res: 2, parts: 0.8, luz: true }, { res: 2, parts: 1, luz: true }, { res: 2, parts: 1.4, luz: true }];
+  var nivel = 4, antes = 0, soma = 0, n = 0, menor = 100, pausa = 2, bons = 0;
   try { var salvo = parseInt(localStorage.getItem(KEY), 10); if (salvo >= 0 && salvo < NIVEIS.length) nivel = salvo; } catch (e) { /* padrão */ }
   var P = G.perf = { fps: 60 };
   function aplicar() {

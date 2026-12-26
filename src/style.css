@@ -430,3 +430,15 @@ label.check{display:flex;align-items:center;gap:6px;margin:6px 0;font-size:13px}
 label.check input{width:20px;height:20px;flex:none}
 .burger.tem-correio::after{content:'';position:absolute;top:-4px;right:-4px;width:14px;height:14px;border-radius:50%;background:#ff3a4a;border:2px solid #fff}
 .banido{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;padding:20px;background:#0c0722;text-align:center}
+/* viagem entre lugares (não bloqueia o toque) */
+.viagem{position:fixed;inset:0;z-index:60;pointer-events:none;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;
+background:radial-gradient(circle,#3a2180 0,#160b38 45%,#07030f 100%);animation:viagemAbre 1.8s ease-in forwards}
+.viagem i{position:absolute;left:50%;top:50%;width:30vmin;height:30vmin;margin:-15vmin;border-radius:50%;border:3px solid transparent;border-top-color:#c9b8ff;border-bottom-color:#6fe8ff;opacity:0;animation:viagemGira 1.5s ease-out forwards}
+.viagem b{position:absolute;left:50%;top:50%;width:0;height:0}
+.viagem u{position:absolute;left:0;top:0;width:14vmin;height:2px;background:linear-gradient(90deg,transparent,#e8dcff);animation:viagemRaio .8s linear infinite;opacity:0}
+.viagem small{position:relative;color:#c9b8ff;letter-spacing:3px;text-transform:uppercase;font-size:12px;animation:viagemNome .5s .15s both}
+.viagem h2{position:relative;margin:4px 16px;color:#ffe9a8;font-size:min(8vw,38px);text-align:center;text-shadow:0 0 18px #7a4aff,0 3px 0 #1a0b33;animation:viagemNome .5s .25s both}
+@keyframes viagemGira{0%{opacity:0;transform:scale(.2) rotate(0)}30%{opacity:1}100%{opacity:0;transform:scale(4) rotate(320deg)}}
+@keyframes viagemRaio{0%{opacity:0;transform:translateX(8vmin)}30%{opacity:.8}100%{opacity:0;transform:translateX(70vmax)}}
+@keyframes viagemNome{from{opacity:0;transform:translateY(16px) scale(.85)}to{opacity:1;transform:none}}
+@keyframes viagemAbre{0%,68%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(1.5);visibility:hidden}}

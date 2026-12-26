@@ -176,7 +176,7 @@
   }
   function color(h) { return colorCache[h] || (colorCache[h] = rgb(h)); }
   function put(m, matrix, col, o) {
-    if (m === mesh.ball && G.perf.res < 1.2) m = mesh.ballLeve; /* bolinha com menos da metade dos triângulos */
+    if (m === mesh.ball && G.perf.parts < 0.7) m = mesh.ballLeve; /* bolinha com menos da metade dos triângulos */
     bind(m);
     gl.uniformMatrix4fv(loc.m, false, matrix);
     var a = o && o.a != null ? o.a : 1, e = o && o.e || 0;
@@ -1342,6 +1342,13 @@
     ctx.fillStyle = banner.c; ctx.fillText(banner.txt, 0, 0);
     ctx.restore();
   }
+  /* chegada em outro lugar: o herói desce num feixe de luz */
+  var lugar = null;
+  G.bus.on('map', function (id) {
+    var novo = lugar && lugar !== id;
+    lugar = id;
+    if (novo) setTimeout(function () { var s = G.state; if (ok && s) { coluna(s.x, s.y, 1.4, '#c9b8ff', 1.2); onda(s.x, s.y, 2.4, '#c9b8ff', 0.8); onda(s.x, s.y, 1.6, '#ffffff', 0.7, 0.2); spark(s.x, 0.1, s.y, '#e8dcff', 30, 1.2, 0.3, 2.4, 1); } }, 450);
+  });
   G.bus.on('cast', function (e) {
     var s = G.state;
     if (!ok || !s) return;

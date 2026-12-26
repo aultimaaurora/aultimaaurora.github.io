@@ -444,10 +444,22 @@ label.check{display:flex;align-items:center;gap:6px;margin:6px 0;font-size:13px}
 label.check input{width:20px;height:20px;flex:none}
 .burger.tem-correio::after{content:'';position:absolute;top:-4px;right:-4px;width:14px;height:14px;border-radius:50%;background:#ff3a4a;border:2px solid #fff}
 .banido{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;padding:20px;background:#0c0722;text-align:center}
+/* viagem entre lugares (não bloqueia o toque) */
+.viagem{position:fixed;inset:0;z-index:60;pointer-events:none;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;
+background:radial-gradient(circle,#3a2180 0,#160b38 45%,#07030f 100%);animation:viagemAbre 1.8s ease-in forwards}
+.viagem i{position:absolute;left:50%;top:50%;width:30vmin;height:30vmin;margin:-15vmin;border-radius:50%;border:3px solid transparent;border-top-color:#c9b8ff;border-bottom-color:#6fe8ff;opacity:0;animation:viagemGira 1.5s ease-out forwards}
+.viagem b{position:absolute;left:50%;top:50%;width:0;height:0}
+.viagem u{position:absolute;left:0;top:0;width:14vmin;height:2px;background:linear-gradient(90deg,transparent,#e8dcff);animation:viagemRaio .8s linear infinite;opacity:0}
+.viagem small{position:relative;color:#c9b8ff;letter-spacing:3px;text-transform:uppercase;font-size:12px;animation:viagemNome .5s .15s both}
+.viagem h2{position:relative;margin:4px 16px;color:#ffe9a8;font-size:min(8vw,38px);text-align:center;text-shadow:0 0 18px #7a4aff,0 3px 0 #1a0b33;animation:viagemNome .5s .25s both}
+@keyframes viagemGira{0%{opacity:0;transform:scale(.2) rotate(0)}30%{opacity:1}100%{opacity:0;transform:scale(4) rotate(320deg)}}
+@keyframes viagemRaio{0%{opacity:0;transform:translateX(8vmin)}30%{opacity:.8}100%{opacity:0;transform:translateX(70vmax)}}
+@keyframes viagemNome{from{opacity:0;transform:translateY(16px) scale(.85)}to{opacity:1;transform:none}}
+@keyframes viagemAbre{0%,68%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(1.5);visibility:hidden}}
 </style>
 <div id="app"></div>
 <script src="firebase-config.js"></script>
-<script>window.APP_VERSION = 'ca4946d11f58';</script>
+<script>window.APP_VERSION = '85331dd73042';</script>
 <script>if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' });</script>
 <script>
 /* core.js: espaco global G, barramento de eventos, estado e salvamento */
@@ -2554,11 +2566,12 @@ label.check input{width:20px;height:20px;flex:none}
 /* perf.js: ajusta a qualidade sozinho para o jogo ficar liso em qualquer celular */
 (function () {
   'use strict';
-  var G = window.G, KEY = 'aurora.qualidade';
+  var G = window.G, KEY = 'aurora.qualidade2';
   /* res = resolução máxima do 3D; parts = quantidade de partículas; luz = véu de sol e bordas */
-  var NIVEIS = [{ res: 0.55, parts: 0.3 }, { res: 0.75, parts: 0.5 }, { res: 1, parts: 0.75, luz: true },
-    { res: 1.35, parts: 1, luz: true }, { res: 1.7, parts: 1.25, luz: true }, { res: 2, parts: 1.5, luz: true }];
-  var nivel = 3, antes = 0, soma = 0, n = 0, menor = 100, pausa = 2, bons = 0;
+  /* a imagem nunca fica embaçada: primeiro reduz partículas e luzes, a resolução só em último caso */
+  var NIVEIS = [{ res: 1.35, parts: 0.3 }, { res: 1.6, parts: 0.45 }, { res: 2, parts: 0.55 },
+    { res: 2, parts: 0.8, luz: true }, { res: 2, parts: 1, luz: true }, { res: 2, parts: 1.4, luz: true }];
+  var nivel = 4, antes = 0, soma = 0, n = 0, menor = 100, pausa = 2, bons = 0;
   try { var salvo = parseInt(localStorage.getItem(KEY), 10); if (salvo >= 0 && salvo < NIVEIS.length) nivel = salvo; } catch (e) { /* padrão */ }
   var P = G.perf = { fps: 60 };
   function aplicar() {
@@ -2765,7 +2778,7 @@ label.check input{width:20px;height:20px;flex:none}
   }
   function color(h) { return colorCache[h] || (colorCache[h] = rgb(h)); }
   function put(m, matrix, col, o) {
-    if (m === mesh.ball && G.perf.res < 1.2) m = mesh.ballLeve; /* bolinha com menos da metade dos triângulos */
+    if (m === mesh.ball && G.perf.parts < 0.7) m = mesh.ballLeve; /* bolinha com menos da metade dos triângulos */
     bind(m);
     gl.uniformMatrix4fv(loc.m, false, matrix);
     var a = o && o.a != null ? o.a : 1, e = o && o.e || 0;
@@ -3931,6 +3944,13 @@ label.check input{width:20px;height:20px;flex:none}
     ctx.fillStyle = banner.c; ctx.fillText(banner.txt, 0, 0);
     ctx.restore();
   }
+  /* chegada em outro lugar: o herói desce num feixe de luz */
+  var lugar = null;
+  G.bus.on('map', function (id) {
+    var novo = lugar && lugar !== id;
+    lugar = id;
+    if (novo) setTimeout(function () { var s = G.state; if (ok && s) { coluna(s.x, s.y, 1.4, '#c9b8ff', 1.2); onda(s.x, s.y, 2.4, '#c9b8ff', 0.8); onda(s.x, s.y, 1.6, '#ffffff', 0.7, 0.2); spark(s.x, 0.1, s.y, '#e8dcff', 30, 1.2, 0.3, 2.4, 1); } }, 450);
+  });
   G.bus.on('cast', function (e) {
     var s = G.state;
     if (!ok || !s) return;
@@ -6628,6 +6648,18 @@ label.check input{width:20px;height:20px;flex:none}
     });
   }
 
+  /* cena curta de viagem: o portal gira, mostra o nome do lugar e se abre */
+  function viagem(id) {
+    var velha = app.querySelector('.viagem');
+    if (velha) velha.remove();
+    var a = G.data.lore.areas[id], v = el('div', 'viagem', null, app);
+    for (var i = 0; i < 4; i++) el('i', null, null, v).style.animationDelay = (i * 0.12) + 's';
+    for (var k = 0; k < 18; k++) { var r = el('b', null, null, v); r.style.transform = 'rotate(' + (k * 20 + Math.random() * 12) + 'deg)'; r.appendChild(document.createElement('u')).style.animationDelay = (Math.random() * 0.5) + 's'; }
+    el('small', null, 'Você chegou a', v);
+    el('h2', null, (a && a.name) || 'um novo lugar', v);
+    setTimeout(function () { v.remove(); }, 1800);
+  }
+
   /* na tela aparece só o tempo do bônus ativo; a poção é usada pela Mochila */
   function boosts(pai) {
     var box = el('div', 'boosts', null, pai);
@@ -6703,7 +6735,7 @@ label.check input{width:20px;height:20px;flex:none}
     });
     G.bus.on('death', function () { G.sound.play('death'); });
     var mapWas = null;
-    G.bus.on('map', function (id) { if (mapWas && mapWas !== id) G.sound.play('portal'); mapWas = id; });
+    G.bus.on('map', function (id) { if (mapWas && mapWas !== id) { G.sound.play('portal'); viagem(id); } mapWas = id; });
     G.bus.on('levelup', function (n) {
       G.sound.play('level');
       var b = el('div', 'levelup', 'NÍVEL ' + n + '!', app);

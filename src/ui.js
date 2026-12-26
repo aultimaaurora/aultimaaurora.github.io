@@ -515,6 +515,18 @@
     });
   }
 
+  /* cena curta de viagem: o portal gira, mostra o nome do lugar e se abre */
+  function viagem(id) {
+    var velha = app.querySelector('.viagem');
+    if (velha) velha.remove();
+    var a = G.data.lore.areas[id], v = el('div', 'viagem', null, app);
+    for (var i = 0; i < 4; i++) el('i', null, null, v).style.animationDelay = (i * 0.12) + 's';
+    for (var k = 0; k < 18; k++) { var r = el('b', null, null, v); r.style.transform = 'rotate(' + (k * 20 + Math.random() * 12) + 'deg)'; r.appendChild(document.createElement('u')).style.animationDelay = (Math.random() * 0.5) + 's'; }
+    el('small', null, 'Você chegou a', v);
+    el('h2', null, (a && a.name) || 'um novo lugar', v);
+    setTimeout(function () { v.remove(); }, 1800);
+  }
+
   /* na tela aparece só o tempo do bônus ativo; a poção é usada pela Mochila */
   function boosts(pai) {
     var box = el('div', 'boosts', null, pai);
@@ -590,7 +602,7 @@
     });
     G.bus.on('death', function () { G.sound.play('death'); });
     var mapWas = null;
-    G.bus.on('map', function (id) { if (mapWas && mapWas !== id) G.sound.play('portal'); mapWas = id; });
+    G.bus.on('map', function (id) { if (mapWas && mapWas !== id) { G.sound.play('portal'); viagem(id); } mapWas = id; });
     G.bus.on('levelup', function (n) {
       G.sound.play('level');
       var b = el('div', 'levelup', 'NÍVEL ' + n + '!', app);
