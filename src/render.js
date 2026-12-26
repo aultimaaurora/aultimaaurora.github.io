@@ -145,6 +145,7 @@
     d = []; box(d, -0.5, -0.5, -0.5, 0.5, 0.5, 0.5, w); mesh.box = upload(d);
     d = []; sphereData(d, w, 12, 8); mesh.ball = upload(d);
     d = []; sphereData(d, w, 6, 4); mesh.rock = upload(d);
+    d = []; sphereData(d, w, 8, 6); mesh.ballLeve = upload(d);
     d = []; frustum(d, 0, -0.5, 0, 0.5, 0, 1, 10, w); mesh.cone = upload(d);
     d = []; frustum(d, 0, -0.5, 0, 0.5, 0.5, 1, 12, w); mesh.cyl = upload(d);
     d = []; frustum(d, 0, -0.5, 0, 0.5, 0.3, 1, 12, w); mesh.taper = upload(d);
@@ -153,7 +154,10 @@
     return true;
   }
 
+  var bound = null, uA = -1, uG = -1, uC = null;
   function bind(m) {
+    if (bound === m) return;
+    bound = m;
     gl.bindBuffer(gl.ARRAY_BUFFER, m.b);
     [['p', 3, 0], ['n', 3, 12], ['c', 3, 24], ['w', 1, 36]].forEach(function (a) {
       gl.enableVertexAttribArray(loc[a[0]]);
@@ -172,11 +176,13 @@
   }
   function color(h) { return colorCache[h] || (colorCache[h] = rgb(h)); }
   function put(m, matrix, col, o) {
+    if (m === mesh.ball && G.perf.res < 1.2) m = mesh.ballLeve; /* bolinha com menos da metade dos triângulos */
     bind(m);
     gl.uniformMatrix4fv(loc.m, false, matrix);
-    gl.uniform3fv(loc.col, col);
-    gl.uniform1f(loc.alpha, o && o.a != null ? o.a : 1);
-    gl.uniform1f(loc.glow, o && o.e || 0);
+    var a = o && o.a != null ? o.a : 1, e = o && o.e || 0;
+    if (uC !== col) gl.uniform3fv(loc.col, uC = col);
+    if (uA !== a) gl.uniform1f(loc.alpha, uA = a);
+    if (uG !== e) gl.uniform1f(loc.glow, uG = e);
     gl.drawArrays(gl.TRIANGLES, 0, m.n);
   }
   /* peça de um modelo, em coordenadas locais */
@@ -1254,7 +1260,8 @@
   /* ---------- partículas ---------- */
   function spark(x, y, z, col, n, spd, size, up, life) {
     var c = color(col);
-    for (var i = 0; i < n && parts.length < 450; i++) {
+    n = Math.max(1, Math.round(n * G.perf.parts));
+    for (var i = 0; i < n && parts.length < 600 * G.perf.parts; i++) {
       var a = Math.random() * 6.283, v = Math.random() * spd;
       parts.push({ x: x, y: y, z: z, vx: Math.cos(a) * v, vz: Math.sin(a) * v, vy: (up || 0) + Math.random() * spd * 0.7, g: up ? 0.5 : 4, c: c, s: size || 0.2, t: 0, d: (life || 0.7) * (0.6 + Math.random() * 0.6) });
     }
@@ -1286,7 +1293,81 @@
     gl.depthMask(true);
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     for (var b = 0; b < 4; b++) gl.disableVertexAttribArray(b);
+    bound = null;
   }
+
+  /* ---------- efeitos especiais: ondas, colunas de luz, clarões e letreiros ---------- */
+  var shows = [], flashes = [], banner = null;
+  function onda(x, y, r, col, dur, atraso) { if (shows.length < 24) shows.push({ k: 'onda', x: x, y: y, r: r, c: col, t: -(atraso || 0), d: dur || 0.55 }); }
+  function coluna(x, y, r, col, dur) { if (shows.length < 24) shows.push({ k: 'coluna', x: x, y: y, r: r, c: col, t: 0, d: dur || 0.7 }); }
+  function clarao(col, forca, dur, borda) { flashes.push({ c: col, a: forca, t: 0, d: dur || 0.35, borda: borda }); if (flashes.length > 4) flashes.shift(); }
+  function letreiro(txt, col) { banner = { txt: txt, c: col, t: 0 }; }
+  function drawShows(dt) {
+    for (var i = shows.length - 1; i >= 0; i--) {
+      var e = shows[i];
+      e.t += dt;
+      if (e.t < 0) continue;
+      var k = e.t / e.d;
+      if (k >= 1) { shows.splice(i, 1); continue; }
+      var c = color(e.c), suave = 1 - (1 - k) * (1 - k);
+      if (e.k === 'onda') {
+        var r = e.r * suave, n = G.perf.parts < 0.6 ? 14 : 28;
+        put(mesh.cyl, trs(e.x, 0.04, e.y, 0, 0, 0, r * 2, 0.01, r * 2), c, { e: 1, a: 0.22 * (1 - k) });
+        for (var j = 0; j < n; j++) { var a = j / n * 6.283; put(mesh.box, trs(e.x + Math.sin(a) * r, 0.1, e.y + Math.cos(a) * r, a, 0, 0, r * 6.6 / n, 0.12 * (1 - k) + 0.02, 0.1), c, { e: 1, a: 1 - k }); }
+      } else {
+        var h = 4.5 * Math.min(1, k * 4), w = e.r * (1 - k * 0.7);
+        put(mesh.cyl, trs(e.x, h / 2, e.y, 0, 0, 0, w, h, w), c, { e: 1, a: 0.3 * (1 - k) });
+        put(mesh.cyl, trs(e.x, h / 2, e.y, 0, 0, 0, w * 0.45, h, w * 0.45), color('#ffffff'), { e: 1, a: 0.45 * (1 - k) });
+      }
+    }
+  }
+  function drawScreen(dt) {
+    var w = ov.clientWidth, h = ov.clientHeight;
+    for (var i = flashes.length - 1; i >= 0; i--) {
+      var f = flashes[i];
+      f.t += dt;
+      if (f.t >= f.d) { flashes.splice(i, 1); continue; }
+      ctx.save(); ctx.globalAlpha = f.a * (1 - f.t / f.d); ctx.fillStyle = f.c;
+      if (f.borda) { var t = Math.min(w, h) * 0.09; for (var q = 3; q > 0; q--) { var s = t * q / 3; ctx.globalAlpha *= 0.85; ctx.fillRect(0, 0, w, s); ctx.fillRect(0, h - s, w, s); ctx.fillRect(0, s, s, h - 2 * s); ctx.fillRect(w - s, s, s, h - 2 * s); } }
+      else ctx.fillRect(0, 0, w, h);
+      ctx.restore();
+    }
+    if (!banner) return;
+    banner.t += dt;
+    if (banner.t > 2) { banner = null; return; }
+    var k = Math.min(1, banner.t / 0.22), pop = k < 1 ? 1.8 - 0.8 * k : 1;
+    ctx.save(); ctx.translate(w / 2, h * 0.3); ctx.scale(pop, pop); ctx.globalAlpha = Math.min(1, (2 - banner.t) * 2.5) * k;
+    ctx.font = '900 ' + Math.round(Math.min(44, w / 13)) + 'px system-ui,sans-serif'; ctx.textAlign = 'center';
+    ctx.lineJoin = 'round'; ctx.lineWidth = 8; ctx.strokeStyle = '#1a0b33'; ctx.strokeText(banner.txt, 0, 0);
+    ctx.fillStyle = banner.c; ctx.fillText(banner.txt, 0, 0);
+    ctx.restore();
+  }
+  G.bus.on('cast', function (e) {
+    var s = G.state;
+    if (!ok || !s) return;
+    var c = e.color, t = e.type;
+    if (t === 'area') { onda(s.x, s.y, e.range, c); onda(s.x, s.y, e.range * 0.75, '#ffffff', 0.5, 0.1); spark(s.x, 0.3, s.y, c, 50, 4, 0.34, 0.8, 0.8); shake = Math.max(shake, 0.8); }
+    else if (t === 'heal') { coluna(s.x, s.y, 1.2, c, 0.9); onda(s.x, s.y, 1.6, c); for (var i = 0; i < 18; i++) spark(s.x + Math.cos(i * 0.7) * 0.6, i * 0.08, s.y + Math.sin(i * 0.7) * 0.6, i % 3 ? c : '#ffffff', 1, 0.1, 0.34, 1.6, 1.1); clarao('#7dff9a', 0.3, 0.5, true); }
+    else if (t === 'dash') { onda(s.x, s.y, 1.3, c, 0.35); spark(s.x, 0.5, s.y, c, 30, 2, 0.3, 0.3, 0.5); clarao(c, 0.18, 0.2); }
+    else if (t === 'chain') { coluna(s.x, s.y, 0.8, c, 0.4); clarao('#e8f4ff', 0.28, 0.18); shake = Math.max(shake, 0.6); }
+    else if (t === 'freeze') { onda(s.x, s.y, e.range, '#bfefff', 0.7); spark(s.x, 1.6, s.y, '#e8fbff', 60, 5, 0.26, 0.2, 1.1); clarao('#9fe8ff', 0.3, 0.45); }
+    else if (t === 'meteor') { clarao('#ff8a2a', 0.2, 0.5, true); onda(s.x, s.y, 1.2, c, 0.4); }
+    else if (t === 'projectile') { spark(s.x, 0.8, s.y, c, 22, 2.4, 0.3, 0.2, 0.4); onda(s.x, s.y, 0.9, c, 0.3); }
+    else { coluna(s.x, s.y, 1.5, c, 0.7); onda(s.x, s.y, 2, c); spark(s.x, 0.2, s.y, c, 36, 1.4, 0.34, 2.2, 1); }
+  });
+  G.bus.on('boom', function (e) { if (ok) { onda(e.x, e.y, e.r * 1.2, e.color); coluna(e.x, e.y, 1.6, e.color, 0.6); spark(e.x, 0.3, e.y, '#ffb02e', 60, 5, 0.45, 2, 1.1); shake = 2; clarao('#ffd08a', 0.35, 0.3); } });
+  G.bus.on('kill', function (e) {
+    if (!ok) return;
+    onda(e.x, e.y, e.boss ? 4 : 1.1, e.boss ? '#ffd23f' : '#d8c2ff', e.boss ? 1 : 0.4);
+    if (e.elite || e.boss) coluna(e.x, e.y, e.boss ? 2.4 : 1, '#ffd23f', e.boss ? 1.6 : 0.6);
+    if (e.boss) { onda(e.x, e.y, 6, '#ffffff', 1.2, 0.25); clarao('#fff6c0', 0.6, 0.8); letreiro('CHEFE DERROTADO!', '#ffd23f'); }
+  });
+  G.bus.on('levelup', function () {
+    var s = G.state;
+    if (!ok || !s) return;
+    coluna(s.x, s.y, 1.6, '#ffe36b', 1.3); onda(s.x, s.y, 2.6, '#ffe36b', 0.8); onda(s.x, s.y, 2, '#ffffff', 0.7, 0.2);
+    clarao('#ffe36b', 0.3, 0.6, true);
+  });
 
   /* ---------- texto sobre a cena ---------- */
   function project(x, y, z) {
@@ -1325,6 +1406,7 @@
   }
   var veu = null;
   function clima(th) {
+    if (!G.perf.luz) return;
     var w = ov.clientWidth, h = ov.clientHeight, key = w + 'x' + h + th.sky;
     if (!veu || veu.key !== key) {
       var sol = ctx.createRadialGradient(w * 0.08, -h * 0.1, 0, w * 0.08, -h * 0.1, Math.max(w, h) * 0.85);
@@ -1338,11 +1420,15 @@
     ctx.fillStyle = veu.borda; ctx.fillRect(0, 0, w, h);
   }
   function begin(th, eye, at, fov, view) {
-    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    var tela = Math.min(window.devicePixelRatio || 1, 2), dpr = Math.min(tela, G.perf.res);
     var w = Math.max(2, Math.round(cv.clientWidth * dpr)), h = Math.max(2, Math.round(cv.clientHeight * dpr));
-    if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; ov.width = w; ov.height = h; }
+    /* os textos ficam nítidos mesmo quando o 3D baixa a resolução */
+    var odpr = Math.min(tela, Math.max(1, dpr)), ow = Math.round(cv.clientWidth * odpr), oh = Math.round(cv.clientHeight * odpr);
+    if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+    if (ov.width !== ow || ov.height !== oh) { ov.width = ow; ov.height = oh; veu = null; }
     if (view) { w = view.w; h = view.h; }
-    else { ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, w, h); }
+    else { ctx.setTransform(odpr, 0, 0, odpr, 0, 0); ctx.clearRect(0, 0, ow, oh); }
+    bound = null; uC = null; uA = uG = -1;
     VP = mul(persp(fov, w / h, 0.5, 80), lookAt(eye, at));
     var f = color(th.fog), s = color(th.sky);
     gl.viewport(0, 0, w, h);
@@ -1435,7 +1521,7 @@
     clock = performance.now() / 1000;
     var dt = lastT ? Math.min(0.05, clock - lastT) : 0.016;
     lastT = clock;
-    if (worldId !== view) { build(view); parts.length = 0; texts.length = 0; }
+    if (worldId !== view) { build(view); parts.length = 0; texts.length = 0; shows.length = 0; flashes.length = 0; }
     var th = THEME[map.theme || view] || THEME.vila;
     var dawn = stage.dawn ? stage.dawn[0] + (stage.dawn[1] - stage.dawn[0]) * cine.k : s.flags.boss_morvan ? 1 : 0;
     if (view === 'vila') th = village(!cine && G.mission && G.mission.night() ? 0 : dawn);
@@ -1668,12 +1754,14 @@
         if (e.kind === 'slash') heroAnim.atk = 1;
         else if (e.kind === 'ring') spark(e.x, 0.5, e.y, e.color, Math.min(60, Math.round(e.r * 18)), e.r * 2.5, 0.32, 0, 0.7);
         else if (e.kind === 'dot') spark(e.x, 0.6, e.y, e.color, 4, 0.5, 0.35, 0.2, 0.4);
-        else if (e.kind === 'text') { if (e.color === '#ff6b6b') shake = 1; if (e.color === '#ffe066') spark(e.x, 0.7, e.y, '#ffd86b', 8, 2.2, 0.22, 0, 0.4); if (e.color === '#6f6') spark(e.x, 0.4, e.y + 0.4, '#7dff9a', 24, 0.6, 0.3, 1.2, 1); }
+        else if (e.kind === 'text') { if (e.color === '#ff6b6b') { shake = 1; clarao('#ff1a2a', 0.45, 0.4, true); } if (e.size === 19) { shake = Math.max(shake, 0.45); spark(e.x, 0.8, e.y, '#ffffff', 18, 4, 0.26, 0.2, 0.35); onda(e.x, e.y, 0.9, '#ffe066', 0.25); } if (e.color === '#ffe066') spark(e.x, 0.7, e.y, '#ffd86b', 8, 2.2, 0.22, 0, 0.4); if (e.color === '#6f6') spark(e.x, 0.4, e.y + 0.4, '#7dff9a', 24, 0.6, 0.3, 1.2, 1); }
       }
-      if (e.kind === 'text') label(e.str, e.x, 1.5 + k * 0.9, e.y + 0.4, e.color, e.size + 4);
-      else if (e.kind === 'slash') for (var i = 0; i < 9; i++) {
-        var a = e.a - 1.2 + i * 0.3 * Math.min(1, k * 1.8);
-        put(mesh.ball, trs(e.x + Math.cos(a) * 0.95, 0.7, e.y + Math.sin(a) * 0.95, 0, 0, 0, 0.1 + i * 0.022), color('#e8fbff'), { e: 1, a: (1 - k) * 0.85 });
+      if (e.kind === 'text') label(e.str, e.x, 1.5 + k * 0.9, e.y + 0.4, e.color, Math.round((e.size + 4) * (1 + Math.max(0, 0.18 - k) * 4)));
+      else if (e.kind === 'slash') for (var i = 0; i < 14; i++) {
+        /* rastro em meia-lua: fino na ponta, grosso onde a lâmina está */
+        var a = e.a - 1.35 + i * 0.21 * Math.min(1, k * 2.2), g = i / 13;
+        put(mesh.box, trs(e.x + Math.cos(a) * 0.95, 0.72, e.y + Math.sin(a) * 0.95, -a, 0, 0, 0.1 + g * 0.3, 0.03 + g * 0.05, 0.24), color('#ffffff'), { e: 1, a: (1 - k) * g });
+        if (i % 2) put(mesh.box, trs(e.x + Math.cos(a) * 1.18, 0.72, e.y + Math.sin(a) * 1.18, -a, 0, 0, 0.1, 0.02, 0.3), color('#7fd8ff'), { e: 1, a: (1 - k) * g * 0.7 });
       } else if (e.kind === 'ring') for (var j = 0; j < 20; j++) {
         var b = j / 20 * 6.283, r = e.r * (0.2 + 0.8 * k);
         put(mesh.rock, trs(e.x + Math.cos(b) * r, 0.2, e.y + Math.sin(b) * r, clock * 6, 0, 0, 0.18, 0.3 * (1 - k) + 0.05, 0.18), color(e.color), { e: 1, a: 1 - k });
@@ -1682,9 +1770,11 @@
     if (Math.random() < dt * 7) spark(s.x + (Math.random() - 0.5) * 11, 0.3 + Math.random(), s.y + (Math.random() - 0.5) * 11, th.mote, 1, 0.12, 0.16, 0.25, 3);
     var wx = { vila: ['#ffc0d8', -0.3, 5], campos: ['#fff2b0', -0.15, 6], pantano: ['#d8ff6a', 0.25, 6], praia: ['#ffffff', 0.2, 4], ceu: ['#ffffff', -0.2, 6], caverna: ['#7fe9ff', 0.2, 5], castelo: ['#d29bff', 0.3, 5], torre: ['#5affb0', 0.5, 5], neve: ['#ffffff', -0.9, 14], montanha: ['#e8f0ff', -1.3, 10], floresta: ['#c8e06a', -0.35, 4], deserto: ['#f0d090', -0.1, 7], vulcao: ['#ff8a3c', 0.8, 7], ilha: ['#e8ffff', 0.5, 4], cristalia: ['#c9a0ff', -0.3, 5], abismo: ['#ff6ad0', 0.6, 6] }[map.theme || view];
     if (wx && Math.random() < dt * wx[2]) spark(s.x + (Math.random() - 0.5) * 12, wx[1] < 0 ? 3 : 0.2, s.y + (Math.random() - 0.5) * 12, wx[0], 1, 0.3, 0.16, wx[1], 3);
+    drawShows(dt);
     drawParts(dt, H);
     clima(th);
-    if (!cine) minimap(s, map);
+    if (!cine) { drawScreen(dt); minimap(s, map); }
+    G.perf.tick();
   }
 
   /* criaturas dos capítulos: reaproveitam um modelo com cor e tamanho próprios */

@@ -171,6 +171,7 @@
     if (e.hp <= 0) return;
     var crit = Math.random() < num(G.state && G.state.crit, 0);
     var dmg = Math.max(1, Math.round((raw * (crit ? 1.8 : 1) - num(e.def.def, 0)) * (0.9 + Math.random() * 0.2)));
+    emit('hitfx', { crit: crit });
     if (e.onHit) { e.flash = 0.15; text(e.x, e.y - 0.4, crit ? dmg + '!' : dmg, '#ffe066', crit ? 19 : undefined); e.onHit(dmg); return; }
     e.hp -= dmg;
     e.flash = 0.15;
@@ -309,6 +310,7 @@
       return false;
     }
     s.mp -= cost;
+    emit('cast', { type: p.type, color: color, range: range });
     cooldowns[powerId] = num(p.cooldown, 1) * (1 - num(s.cdr, 0));
     emit('stats');
     return true;
@@ -337,6 +339,7 @@
       }
       if (f.t >= f.dur) {
         if (f.kind === 'meteor') {
+          emit('boom', { x: f.x, y: f.y, r: f.r, color: f.color });
           ring(f.x, f.y, f.r, f.color, 0.6); ring(f.x, f.y, f.r * 0.6, '#ffd23f', 0.45);
           enemies.slice().forEach(function (e) { if (dist(e, f) <= f.r + e.r) damageEnemy(e, f.dmg); });
         }

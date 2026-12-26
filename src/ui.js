@@ -589,10 +589,8 @@
       hpWas = s.hp; goldWas = s.gold;
     });
     G.bus.on('death', function () { G.sound.play('death'); });
-    G.bus.on('boss', function () { G.sound.play('boss'); });
     var mapWas = null;
     G.bus.on('map', function (id) { if (mapWas && mapWas !== id) G.sound.play('portal'); mapWas = id; });
-    G.bus.on('kill', function () { G.sound.play('hit'); });
     G.bus.on('levelup', function (n) {
       G.sound.play('level');
       var b = el('div', 'levelup', 'NÍVEL ' + n + '!', app);
