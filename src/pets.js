@@ -45,10 +45,10 @@
     nyx: sp('SSS', '\uE010', 'Nyx', 'Rainha da noite estrelada.', { ranged: '#8f7bff', heal: 0.04, mana: 5, cd: 0.8 }),
     baleia: sp('SSS', '🐾', 'Baleia Celeste', 'Nada entre as estrelas e canta para curar.', { ranged: '#7fe0ff', heal: 0.06, mana: 4 }),
     /* exclusivos: só saem pelo painel de ADM (guardados para lançamentos futuros) */
-    imperial: sp('SSS', '🐾', 'Fênix Imperial', 'A rainha de fogo dourado.', { adm: true, power: 0.95, ranged: '#ffd23f', heal: 0.07, mana: 5, cd: 0.8 }),
-    draco_criador: sp('SSS', '🐾', 'Dragão do Criador', 'Negro e dourado, o primeiro dos dragões.', { adm: true, power: 1.0, ranged: '#ffb000', heal: 0.05, mana: 4, cd: 0.75 }),
-    astral: sp('SSS', '🐾', 'Raposa Astral', 'Nove caudas feitas de estrelas.', { adm: true, power: 0.9, ranged: '#6ff6ff', heal: 0.06, mana: 6, cd: 0.7 }),
-    prisma: sp('SSS', '🐾', 'Tigre Prisma', 'Corre deixando um arco-íris.', { adm: true, power: 0.95, ranged: '#ff7ad0', heal: 0.05, mana: 4, cd: 0.65 })
+    imperial: sp('SSS', '🐾', 'Fênix Imperial', 'A rainha de fogo dourado.', { adm: true, power: 2.3, ranged: '#ffd23f', heal: 0.15, mana: 12, cd: 0.6 }),
+    draco_criador: sp('SSS', '🐾', 'Dragão do Criador', 'Negro e dourado, o primeiro dos dragões.', { adm: true, power: 2.8, ranged: '#ffb000', heal: 0.1, mana: 10, cd: 0.55 }),
+    astral: sp('SSS', '🐾', 'Raposa Astral', 'Nove caudas feitas de estrelas.', { adm: true, power: 2.1, ranged: '#6ff6ff', heal: 0.12, mana: 18, cd: 0.5 }),
+    prisma: sp('SSS', '🐾', 'Tigre Prisma', 'Corre deixando um arco-íris.', { adm: true, power: 2.5, ranged: '#ff7ad0', heal: 0.1, mana: 10, cd: 0.45 })
   };
   /* pets antigos viram os novos, sem perder experiência */
   var OLD = { lume: 'fagulha', tuga: 'brotinho', coruja_velha: 'morcegaz', coelho: 'cogumelo', gato: 'kitsune', pinguim: 'golem_cristal', panda: 'cerbero', lobinho: 'grifo', pedrito: 'golem_cristal', draguinho: 'raiju' };
@@ -94,7 +94,7 @@
   function owns(id) { return count(id) > 0; }
   function stars(st) { return st > 1 ? ' ' + new Array(st).join('★') : ''; }
   /* força total de um exemplar, para mostrar na tela */
-  function power(p) { var s = species[p.id]; return s.power * STAGE[p.st || 1] * (1 + 0.03 * (lv(p) - 1)) * (s.heal ? 0.75 : 1); }
+  function power(p) { var s = species[p.id]; return s.power * STAGE[p.st || 1] * (1 + 0.03 * (lv(p) - 1)) * (s.heal && !s.adm ? 0.75 : 1); }
   function give(id, xp, st) {
     var s = G.state;
     if (!species[id] || list().length >= BOX) return null;
