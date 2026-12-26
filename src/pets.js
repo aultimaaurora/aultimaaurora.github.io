@@ -233,7 +233,7 @@
         G.combat.damage(target, dmg);
         hit = true;
       }
-      if (hit) { body.timer = sp.cd; if (sp.mana) s.mp = Math.min(s.maxMp, s.mp + sp.mana); }
+      if (hit) { body.hit = performance.now() / 1000; body.aim = Math.atan2(tx, ty); body.timer = sp.cd; if (sp.mana) s.mp = Math.min(s.maxMp, s.mp + sp.mana); }
     }
   }
   function update(dt) {
@@ -256,6 +256,7 @@
       p.xp = (p.xp || 0) + e.xp;
       if (lv(p) > before) G.bus.emit('toast', species[p.id].name + ' subiu para o nível ' + lv(p) + '!');
     });
+    bodies.forEach(function (b, i) { b.joy = performance.now() / 1000 + i * 0.12; });
     unlock();
   });
   G.pets = { species: species, ranks: RANKS, color: COLOR, eggOdds: EGG, migrate: migrate, bodies: bodies, max: MAX, box: BOX, level: level, lv: lv, list: list, byU: byU, best: best, count: count, owns: owns,

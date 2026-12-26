@@ -447,7 +447,7 @@ label.check input{width:20px;height:20px;flex:none}
 </style>
 <div id="app"></div>
 <script src="firebase-config.js"></script>
-<script>window.APP_VERSION = '4178fa4d310e';</script>
+<script>window.APP_VERSION = '30b070a81527';</script>
 <script>if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' });</script>
 <script>
 /* core.js: espaco global G, barramento de eventos, estado e salvamento */
@@ -4060,7 +4060,7 @@ label.check input{width:20px;height:20px;flex:none}
       o.pets.forEach(function (p, i) {
         var px = o.x - Math.sin(o.yaw + (i - 1) * 0.9), pz = o.y - Math.cos(o.yaw + (i - 1) * 0.9);
         shadow(px, pz, 0.24);
-        drawPet(p.id, p.st, px, 0, pz, o.yaw, 0.8, clock + i, o.w);
+        drawPet(p.id, p.st, px, 0, pz, o.yaw, 0.8, clock + i, o.w, { move: o.w > 0.3 ? 1 : 0 });
       });
     });
     /* avisos de ataque e outros heróis do evento */
@@ -4107,14 +4107,19 @@ label.check input{width:20px;height:20px;flex:none}
     /* squad de pets */
     ((!stage.actors && G.pets && G.pets.bodies) || []).forEach(function (pet, i) {
       if (!petModel(pet.id)) return;
+      var antes = walkers.get(pet), andou = antes ? Math.hypot(pet.x - antes.x, pet.y - antes.z) : 0;
       var pa = anim(pet, pet.x, pet.y, dt);
+      pa.move = (pa.move || 0) + ((andou > 0.004 ? 1 : 0) - (pa.move || 0)) * Math.min(1, dt * 7);
+      /* enquanto ataca, vira para o inimigo */
+      if (pet.hit != null && clock - pet.hit < 0.5) pa.yaw += Math.atan2(Math.sin(pet.aim - pa.yaw), Math.cos(pet.aim - pa.yaw)) * Math.min(1, dt * 16);
       shadow(pet.x, pet.y, 0.26);
       var info = G.pets.species[pet.id], tier = G.pets.ranks.indexOf(info.rank);
       if (tier >= 4) {
         put(mesh.cyl, trs(pet.x, 0.03, pet.y, 0, 0, 0, 0.85, 0.01, 0.85), color(G.pets.color[info.rank]), { e: 1, a: 0.4 });
         if (Math.random() < dt * (tier - 3) * 2.5) spark(pet.x, 0.2, pet.y, G.pets.color[info.rank], 1, 0.35, 0.2, 1, 1);
       }
-      drawPet(pet.id, pet.st, pet.x, 0, pet.y, pa.yaw, 0.85, clock + i, pa.w);
+      drawPet(pet.id, pet.st, pet.x, 0, pet.y, pa.yaw, 0.85, clock + i, pa.w, { move: pa.move, hit: pet.hit, joy: pet.joy, ranged: !!info.ranged });
+      if (info.adm && Math.random() < dt * 14) spark(pet.x, 0.5 + Math.random() * 0.6, pet.y, id2cor(pet.id, info), 1, 0.3, 0.16, 0.7, 0.8);
       label('[' + info.rank + '] ' + info.name + G.pets.stars(pet.st) + ' ' + G.pets.level(pet.u), pet.x, 1.45 + i * 0.12 + (pet.st - 1) * 0.2, pet.y, G.pets.color[info.rank], 10);
     });
     /* projéteis e efeitos */
@@ -4242,11 +4247,47 @@ label.check input{width:20px;height:20px;flex:none}
 
   /* ---------- pets: evolução, retratos e a cena da arena ---------- */
   function petModel(id) { return DRAW['pet_' + id] || DRAW[id]; }
-  function drawPet(id, st, x, y, z, yaw, size, t, w) {
+  /* jeito de se mexer de cada pet: os que voam planam, os pulinhos quicam, o resto trota */
+  var VOA = /^(fagulha|morcegaz|coruja|grifo|raiju|leviata|glacius|fenix|serafim|solaris|baleia|imperial|draco_criador|umbra)$/;
+  var PULA = /^(brotinho|gotinha|pedrinho|cogumelo|sapinho)$/;
+  /* devolve [altura, giro, inclinação, rolamento, largura, altura do corpo, avanço] */
+  function pose(id, t, m) {
+    var voa = VOA.test(id), pula = PULA.test(id), mv = m.move || 0, p = [0, 0, 0, 0, 1, 1, 0];
+    var s = Math.sin(t * 2.6);
+    if (voa) { p[0] = 0.12 + Math.sin(t * 2.4) * 0.09; p[2] = mv * 0.3 + Math.cos(t * 2.4) * 0.05; p[3] = Math.sin(t * 1.7) * (0.07 + mv * 0.12); }
+    else if (pula) {
+      var h = Math.abs(Math.sin(t * (mv > 0.5 ? 7 : 3))), chao = 1 - Math.min(1, h * 3);
+      p[0] = h * (0.06 + mv * 0.28); p[5] = 1 + h * 0.14 * (0.4 + mv) - chao * 0.14 * (0.3 + mv); p[4] = 2 - p[5];
+    } else {
+      var passo = Math.sin(t * 11);
+      p[0] = Math.abs(passo) * 0.11 * mv; p[2] = Math.sin(t * 11 + 1) * 0.11 * mv; p[3] = passo * 0.05 * mv;
+      p[5] = 1 + s * 0.025 * (1 - mv); p[4] = 1 - s * 0.012 * (1 - mv);
+    }
+    /* parado, de tempos em tempos faz uma gracinha */
+    var ciclo = (t + id.length * 1.3) % 9;
+    if (mv < 0.2 && ciclo < 1.1) {
+      var q = ciclo / 1.1, arco = Math.sin(q * Math.PI), qual = Math.floor((t + id.length * 1.3) / 9) % 3;
+      if (qual === 0) { p[0] += arco * 0.45; p[1] += q * q * (3 - 2 * q) * 6.283; }       /* pulo com pirueta */
+      else if (qual === 1) { p[1] += Math.sin(q * 12.566) * 0.7 * arco; p[2] -= arco * 0.22; } /* olha para os lados */
+      else { p[3] += Math.sin(q * 25) * 0.22 * arco; p[5] -= arco * 0.1; p[4] += arco * 0.08; } /* se sacode */
+    }
+    var a = m.hit == null ? 1 : (clock - m.hit) / 0.38;
+    if (a >= 0 && a < 1) {
+      var golpe = Math.sin(a * Math.PI);
+      if (m.ranged) { p[6] -= golpe * 0.2; p[2] -= golpe * 0.4; p[5] += golpe * 0.16; }
+      else { p[6] += golpe * 0.55; p[2] += golpe * 0.5; p[0] += golpe * 0.18; p[4] += golpe * 0.12; }
+    }
+    var j = m.joy == null ? 1 : (clock - m.joy) / 0.8;
+    if (j >= 0 && j < 1) { p[0] += Math.abs(Math.sin(j * 6.283)) * 0.4; p[1] += j * 6.283; }
+    return p;
+  }
+  function id2cor(id, info) { return id === 'prisma' ? ['#ff4a5a', '#ffe13a', '#4ade6a', '#3aa8ff', '#a86aff'][Math.random() * 5 | 0] : info.ranged; }
+  function drawPet(id, st, x, y, z, yaw, size, t, w, m) {
     var draw = petModel(id), info = G.pets.species[id];
     if (!draw || !info) return;
     var k = size * (st === 3 ? 1.3 : st === 2 ? 1.13 : 1), col = G.pets.color[info.rank];
-    var b = trs(x, y, z, yaw, 0, 0, k);
+    var p = m ? pose(id, t, m) : [0, 0, 0, 0, 1, 1, 0];
+    var b = trs(x + Math.sin(yaw) * p[6], y + p[0], z + Math.cos(yaw) * p[6], yaw + p[1], p[2], p[3], k * p[4], k * p[5], k * p[4]);
     draw(b, t, w);
     if (st > 1) {
       put(mesh.cyl, trs(x, y + 0.025, z, 0, 0, 0, 0.95 * k, 0.01, 0.95 * k), color(col), { e: 1, a: 0.45 });
@@ -4321,7 +4362,7 @@ label.check input{width:20px;height:20px;flex:none}
         var px = AX + (side ? 1.95 : -1.95) + dir * slots[n][0] * 0.95 + (mine && (h.a === 'atk' || h.a === 'pow') ? dir * Math.sin(Math.max(0, Math.min(1, h.k * 1.3 - n * 0.12)) * Math.PI) * 1.1 : 0);
         var pz = AX + 0.3 + slots[n][1];
         shadow(px, pz, 0.3);
-        drawPet(p.id, p.st, px, mine && h.a === 'atk' ? wave * 0.2 : 0, pz, dir * 1.15, 0.95, clock + n + side * 2, mine ? h.k * 12 : 0);
+        drawPet(p.id, p.st, px, mine && h.a === 'atk' ? wave * 0.2 : 0, pz, dir * 1.15, 0.95, clock + n + side * 2, mine ? h.k * 12 : 0, { move: mine && h.a === 'atk' ? 1 : 0 });
       });
       if (f.guard) { put(mesh.ball, trs(x + dir * 0.15, 0.95, AX + 0.3, 0, 0, 0, 1.9, 2.1, 1.9), color('#7ad7ff'), { e: 1, a: 0.22 }); }
       if (mine && h.a === 'pot') { for (i = 0; i < 3; i++) spark(x + (Math.random() - 0.5) * 0.8, 0.3 + Math.random(), AX + 0.3, '#7dff9a', 1, 0.2, 0.25, 1.2, 0.8); }
@@ -4585,7 +4626,7 @@ label.check input{width:20px;height:20px;flex:none}
         G.combat.damage(target, dmg);
         hit = true;
       }
-      if (hit) { body.timer = sp.cd; if (sp.mana) s.mp = Math.min(s.maxMp, s.mp + sp.mana); }
+      if (hit) { body.hit = performance.now() / 1000; body.aim = Math.atan2(tx, ty); body.timer = sp.cd; if (sp.mana) s.mp = Math.min(s.maxMp, s.mp + sp.mana); }
     }
   }
   function update(dt) {
@@ -4608,6 +4649,7 @@ label.check input{width:20px;height:20px;flex:none}
       p.xp = (p.xp || 0) + e.xp;
       if (lv(p) > before) G.bus.emit('toast', species[p.id].name + ' subiu para o nível ' + lv(p) + '!');
     });
+    bodies.forEach(function (b, i) { b.joy = performance.now() / 1000 + i * 0.12; });
     unlock();
   });
   G.pets = { species: species, ranks: RANKS, color: COLOR, eggOdds: EGG, migrate: migrate, bodies: bodies, max: MAX, box: BOX, level: level, lv: lv, list: list, byU: byU, best: best, count: count, owns: owns,
