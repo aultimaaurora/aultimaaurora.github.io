@@ -59,12 +59,25 @@
   /* administradores ficam fora do ranking */
   function publish() {
     var s = G.state;
-    if (!net.online || !s || s.admin) return;
+    if (!net.online || !s) return;
+    if (s.admin) { db('ranking/' + uid()).remove().catch(function () {}); keepMember(); return; }
     var kills = Object.keys(s.kills).reduce(function (n, k) { return n + (s.kills[k] || 0); }, 0);
     var row = { name: s.name, level: s.level, score: s.level * 100000 + Math.min(99999, kills), wins: s.wins || 0, clan: clanName };
     /* regras antigas do Firebase só aceitam até o nível 30 */
     db('ranking/' + uid()).set(row).catch(function () { db('ranking/' + uid()).set(Object.assign({}, row, { level: Math.min(30, row.level) })).catch(function () {}); });
-    if (clanId) db('members/' + clanId + '/' + uid()).set({ name: s.name, level: s.level }).catch(function () {});
+    keepMember();
+  }
+  /* atualiza meu nível no clã; se o líder me tirou, não me coloca de volta */
+  function keepMember() {
+    var id = clanId, s = G.state;
+    if (!id) return;
+    var me = db('members/' + id + '/' + uid());
+    me.get().then(function (m) {
+      if (m.exists()) return me.set({ name: s.name, level: s.level });
+      if (clanId !== id) return;
+      clanId = null; clanName = '';
+      return db('userClan/' + uid()).remove();
+    }).catch(function () {});
   }
   G.online = { publish: publish, gate: function (c) { return gate(c); }, chatBox: function (c, p) { chatBox(c, p); } };
   G.cloud.onUser(function () { if (!net.online) connect(); });
@@ -129,56 +142,9 @@
       if (!list.length) el('div', null, 'Ninguém no ranking ainda.', card);
     }, fail);
   }
-  function slug(n) { return n.toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); }
-  function join(id, c) {
-    Promise.all([db('members/' + id + '/' + uid()).set({ name: G.state.name, level: G.state.level }), db('userClan/' + uid()).set(id)])
-      .then(function () { clanId = id; redraw(c); toast('Você entrou no clã!'); }, fail);
-  }
-  function redraw(c) { c.textContent = ''; clanPanel(c); }
-  function clanPanel(c) {
-    if (!gate(c)) return;
-    db('userClan/' + uid()).get().then(function (mine) {
-      var id = mine.val();
-      return Promise.all([db('clans').get(), db('members').get()]).then(function (r) {
-        var clans = r[0].val() || {}, members = r[1].val() || {};
-        if (id && clans[id]) {
-          var card = el('div', 'card gold', null, c), m = members[id] || {};
-          el('h3', null, '🛡️ ' + clans[id].name, card);
-          Object.keys(m).forEach(function (k) { el('div', null, (k === clans[id].owner ? '👑 ' : '• ') + clean(m[k].name, 20) + ' · nível ' + Number(m[k].level), card); });
-          btn('Sair do clã', function () {
-            var last = Object.keys(m).length <= 1 && clans[id].owner === uid();
-            var p = last ? db('clans/' + id).remove() : Promise.resolve();
-            p.then(function () { return db('members/' + id + '/' + uid()).remove(); }).then(function () { return db('userClan/' + uid()).remove(); }).then(function () { redraw(c); }, fail);
-          }, card);
-          el('h2', null, 'Chat do clã', c);
-          chatBox(c, 'clanChat/' + id);
-          return;
-        }
-        var make = el('div', 'card', null, c);
-        el('h3', null, 'Criar um clã', make);
-        var name = el('input', null, null, make);
-        name.maxLength = 16; name.placeholder = 'Nome do clã (3 a 16 letras)';
-        btn('Criar', function () {
-          var n = clean(name.value, 16), k = slug(n);
-          if (k.length < 3) { toast('Nome muito curto.'); return; }
-          if (clans[k]) { toast('Esse nome já existe.'); return; }
-          db('clans/' + k).set({ name: n, owner: uid() }).then(function () { join(k, c); }, fail);
-        }, make);
-        el('h2', null, 'Clãs abertos', c);
-        Object.keys(clans).map(function (k) {
-          var m = members[k] || {};
-          return { id: k, name: clans[k].name, n: Object.keys(m).length, power: Object.keys(m).reduce(function (a, x) { return a + Number(m[x].level || 0); }, 0) };
-        }).sort(function (a, b) { return b.power - a.power; }).forEach(function (x, i) {
-          var line = el('div', 'card line', null, c);
-          el('span', null, (i + 1) + 'º ' + clean(x.name, 16) + ' · ' + x.n + ' membros · força ' + x.power, line);
-          btn('Entrar', function () { join(x.id, c); }, line);
-        });
-      });
-    }).catch(fail);
-  }
   G.online.init = function () {
     G.ui.addPanel('chat', '💬 Chat', chatPanel);
-    G.ui.addPanel('cla', '🛡️ Clãs', clanPanel);
+    G.ui.addPanel('cla', '🛡️ Clãs', G.clans.panel);
     G.ui.addPanel('rank', '🏆 Ranking', rankPanel);
     G.bus.on('levelup', function () { net.update(); publish(); });
   };

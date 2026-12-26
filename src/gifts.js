@@ -45,27 +45,92 @@
     return true;
   }
 
-  function entregar() {
-    var s = G.state, app = document.getElementById('app');
-    if (!s || !app || app.classList.contains('creating')) return;
-    Object.keys(fila).forEach(function (k) {
-      var f = fila[k];
-      s.flags = s.flags || {};
-      if (f.todos && s.flags['gift_' + k]) { delete fila[k]; return; }
-      if (!receber(f.g)) return;
+  /* ---------- correio: presentes e convites de clã ---------- */
+  var convites = {}, caixa = null, pegando = {};
+  var uid = function () { return G.cloud.user && G.cloud.user.uid; };
+
+  function descrever(g) {
+    var lista = opcoes(g.type), achado = lista.filter(function (o) { return o[0] === g.id; })[0];
+    var nome = achado ? achado[1].replace(/^★ (Exclusivo|ADM) · /, '★ ') : '';
+    var n = Math.floor(Number(g.n)) || 0;
+    if (g.type === 'gold') return n + ' de ouro';
+    if (g.type === 'xp') return n + ' de XP';
+    if (g.type === 'level') return n + ' nível(is)';
+    if (g.type === 'item') return n + 'x ' + nome;
+    if (g.type === 'pet') return 'Pet ' + nome;
+    if (g.type === 'class') return 'Classe ' + nome;
+    return nome || 'Presente';
+  }
+  function pendentes() {
+    var s = G.state;
+    Object.keys(fila).forEach(function (k) { if (fila[k].todos && s && s.flags && s.flags['gift_' + k]) delete fila[k]; });
+    return Object.keys(fila);
+  }
+  function avisar() {
+    var b = document.querySelector('.burger');
+    if (b) b.classList.toggle('tem-correio', pendentes().length + Object.keys(convites).length > 0);
+    if (caixa && caixa.isConnected) correio(caixa);
+  }
+  function pegar(k) {
+    var f = fila[k], s = G.state;
+    if (!f || pegando[k]) return;
+    pegando[k] = true;
+    var ref = f.todos ? null : db('gifts/to/' + uid() + '/' + k);
+    /* confere se ainda está lá: pode ter sido pego em outro aparelho */
+    (ref ? ref.get().then(function (x) { return x.exists(); }) : Promise.resolve(true)).then(function (existe) {
+      delete pegando[k];
+      if (!fila[k]) return;
+      if (existe) {
+        if (!receber(f.g)) { G.ui.toast('Mochila de pets cheia. Libere espaço e tente de novo.'); return; }
+        if (f.todos) { s.flags = s.flags || {}; s.flags['gift_' + k] = true; G.save(); } else ref.remove().catch(function () {});
+      }
       delete fila[k];
-      if (f.todos) { s.flags['gift_' + k] = true; G.save(); } else db('gifts/to/' + G.cloud.user.uid + '/' + k).remove().catch(function () {});
+      avisar();
+    }, function () { delete pegando[k]; });
+  }
+  function correio(c) {
+    caixa = c;
+    c.textContent = '';
+    if (!G.online.gate(c)) return;
+    var ks = pendentes(), cs = Object.keys(convites);
+    var topo = el('div', 'card gold', null, c);
+    el('h3', null, '📬 Correio', topo);
+    el('p', null, ks.length + cs.length ? ks.length + ' presente(s) · ' + cs.length + ' convite(s)' : 'Nada novo por aqui.', topo);
+    if (ks.length > 1) el('button', 'btn buy', 'Pegar todos os presentes', topo).onclick = function () { ks.forEach(pegar); };
+    cs.forEach(function (id) {
+      var v = convites[id] || {}, line = el('div', 'card line', null, c);
+      el('span', null, '🛡️ ' + String(v.from || 'Alguém').slice(0, 20) + ' chamou você para o clã ' + String(v.name || id).slice(0, 16), line);
+      var r = el('div', 'row', null, line);
+      el('button', 'btn buy', 'Aceitar', r).onclick = function () { this.disabled = true; G.clans.accept(id); };
+      el('button', 'btn', 'Recusar', r).onclick = function () { db('invites/' + uid() + '/' + id).remove().catch(function () {}); };
+    });
+    ks.forEach(function (k) {
+      var line = el('div', 'card line', null, c);
+      el('span', null, '🎁 ' + descrever(fila[k].g), line);
+      el('button', 'btn buy', 'Pegar', line).onclick = function () { pegar(k); };
     });
   }
+  var avisou = 0;
+  function chegou() {
+    avisar();
+    if (Date.now() - avisou > 8000 && pendentes().length + Object.keys(convites).length) { avisou = Date.now(); G.ui.toast('📬 Chegou correio! Abra o Menu.'); }
+  }
   function ouvir() {
-    if (ouvindo || !G.cloud.user || !G.state) return;
+    if (!G.state) return;
+    G.ui.addPanel('correio', '📬 Correio', correio);
+    if (ouvindo || !uid()) return;
     ouvindo = true;
-    db('gifts/to/' + G.cloud.user.uid).on('child_added', function (x) { fila[x.key] = { g: x.val() || {} }; }, function () {});
+    db('gifts/to/' + uid()).on('child_added', function (x) { fila[x.key] = { g: x.val() || {} }; chegou(); }, function () {});
     db('gifts/all').on('child_added', function (x) {
       var g = x.val() || {};
-      if (Date.now() - (Number(g.ts) || 0) < VALIDADE) fila[x.key] = { g: g, todos: true };
+      if (Date.now() - (Number(g.ts) || 0) < VALIDADE) { fila[x.key] = { g: g, todos: true }; chegou(); }
     }, function () {});
-    setInterval(entregar, 2000);
+    db('invites/' + uid()).on('value', function (x) {
+      var antes = Object.keys(convites).length, novo = x.val() || {};
+      if (JSON.stringify(novo) === JSON.stringify(convites)) return;
+      convites = novo;
+      if (Object.keys(convites).length > antes) chegou(); else avisar();
+    }, function () {});
   }
 
   /* ---------- aba de doação (só ADM) ---------- */
@@ -123,11 +188,11 @@
     b.type = 'button';
     b.onclick = function () {
       var g = { type: tipo, id: lista.length ? qual : '', n: Math.floor(Number(num.value)) || 0, ts: Date.now() };
-      if (para === 'eu') { aviso.textContent = receber(g) ? 'Entregue para você.' : 'Mochila de pets cheia.'; return; }
-      var destino = para === 'todos' ? 'gifts/all' : 'gifts/to/' + para;
+      if (para === 'eu' && !logado) { aviso.textContent = receber(g) ? 'Entregue para você.' : 'Mochila de pets cheia.'; return; }
+      var destino = para === 'todos' ? 'gifts/all' : 'gifts/to/' + (para === 'eu' ? uid() : para);
       if (para === 'todos' && !window.confirm('Enviar para TODOS os jogadores?')) return;
       b.disabled = true;
-      db(destino).push(g).then(function () { aviso.textContent = 'Presente enviado! Chega quando a pessoa estiver no jogo.'; b.disabled = false; },
+      db(destino).push(g).then(function () { aviso.textContent = 'Presente enviado! Está no Correio.'; b.disabled = false; },
         function () { aviso.textContent = 'O Firebase recusou. Confira se as regras novas foram publicadas.'; b.disabled = false; });
     };
   }

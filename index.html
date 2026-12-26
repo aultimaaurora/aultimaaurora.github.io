@@ -440,10 +440,13 @@ th.t0{color:#e8b585}th.t1{color:#8be895}th.t2{color:#8cc8ff}th.t3{color:#ffd95a}
 .doar select,.doar input{display:block;width:100%;box-sizing:border-box;margin-top:2px;padding:7px;border-radius:9px;border:2px solid #6a55c8;background:#221858;color:#fff;font:inherit;font-size:16px}
 .doar .voltar{margin:0 0 4px}
 @media (orientation:landscape){.card.doar{display:grid;grid-template-columns:1fr 1fr;gap:2px 12px}.card.doar>h3,.card.doar>.voltar,.card.doar>.status,.card.doar>.btn.buy{grid-column:1/-1;margin:2px 0}}
+label.check{display:flex;align-items:center;gap:6px;margin:6px 0;font-size:13px}
+label.check input{width:20px;height:20px;flex:none}
+.burger.tem-correio::after{content:'';position:absolute;top:-4px;right:-4px;width:14px;height:14px;border-radius:50%;background:#ff3a4a;border:2px solid #fff}
 </style>
 <div id="app"></div>
 <script src="firebase-config.js"></script>
-<script>window.APP_VERSION = '4fc1d52c9805';</script>
+<script>window.APP_VERSION = 'a173c9ef151a';</script>
 <script>if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' });</script>
 <script>
 /* core.js: espaco global G, barramento de eventos, estado e salvamento */
@@ -6625,12 +6628,25 @@ th.t0{color:#e8b585}th.t1{color:#8be895}th.t2{color:#8cc8ff}th.t3{color:#ffd95a}
   /* administradores ficam fora do ranking */
   function publish() {
     var s = G.state;
-    if (!net.online || !s || s.admin) return;
+    if (!net.online || !s) return;
+    if (s.admin) { db('ranking/' + uid()).remove().catch(function () {}); keepMember(); return; }
     var kills = Object.keys(s.kills).reduce(function (n, k) { return n + (s.kills[k] || 0); }, 0);
     var row = { name: s.name, level: s.level, score: s.level * 100000 + Math.min(99999, kills), wins: s.wins || 0, clan: clanName };
     /* regras antigas do Firebase só aceitam até o nível 30 */
     db('ranking/' + uid()).set(row).catch(function () { db('ranking/' + uid()).set(Object.assign({}, row, { level: Math.min(30, row.level) })).catch(function () {}); });
-    if (clanId) db('members/' + clanId + '/' + uid()).set({ name: s.name, level: s.level }).catch(function () {});
+    keepMember();
+  }
+  /* atualiza meu nível no clã; se o líder me tirou, não me coloca de volta */
+  function keepMember() {
+    var id = clanId, s = G.state;
+    if (!id) return;
+    var me = db('members/' + id + '/' + uid());
+    me.get().then(function (m) {
+      if (m.exists()) return me.set({ name: s.name, level: s.level });
+      if (clanId !== id) return;
+      clanId = null; clanName = '';
+      return db('userClan/' + uid()).remove();
+    }).catch(function () {});
   }
   G.online = { publish: publish, gate: function (c) { return gate(c); }, chatBox: function (c, p) { chatBox(c, p); } };
   G.cloud.onUser(function () { if (!net.online) connect(); });
@@ -6695,56 +6711,9 @@ th.t0{color:#e8b585}th.t1{color:#8be895}th.t2{color:#8cc8ff}th.t3{color:#ffd95a}
       if (!list.length) el('div', null, 'Ninguém no ranking ainda.', card);
     }, fail);
   }
-  function slug(n) { return n.toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); }
-  function join(id, c) {
-    Promise.all([db('members/' + id + '/' + uid()).set({ name: G.state.name, level: G.state.level }), db('userClan/' + uid()).set(id)])
-      .then(function () { clanId = id; redraw(c); toast('Você entrou no clã!'); }, fail);
-  }
-  function redraw(c) { c.textContent = ''; clanPanel(c); }
-  function clanPanel(c) {
-    if (!gate(c)) return;
-    db('userClan/' + uid()).get().then(function (mine) {
-      var id = mine.val();
-      return Promise.all([db('clans').get(), db('members').get()]).then(function (r) {
-        var clans = r[0].val() || {}, members = r[1].val() || {};
-        if (id && clans[id]) {
-          var card = el('div', 'card gold', null, c), m = members[id] || {};
-          el('h3', null, '🛡️ ' + clans[id].name, card);
-          Object.keys(m).forEach(function (k) { el('div', null, (k === clans[id].owner ? '👑 ' : '• ') + clean(m[k].name, 20) + ' · nível ' + Number(m[k].level), card); });
-          btn('Sair do clã', function () {
-            var last = Object.keys(m).length <= 1 && clans[id].owner === uid();
-            var p = last ? db('clans/' + id).remove() : Promise.resolve();
-            p.then(function () { return db('members/' + id + '/' + uid()).remove(); }).then(function () { return db('userClan/' + uid()).remove(); }).then(function () { redraw(c); }, fail);
-          }, card);
-          el('h2', null, 'Chat do clã', c);
-          chatBox(c, 'clanChat/' + id);
-          return;
-        }
-        var make = el('div', 'card', null, c);
-        el('h3', null, 'Criar um clã', make);
-        var name = el('input', null, null, make);
-        name.maxLength = 16; name.placeholder = 'Nome do clã (3 a 16 letras)';
-        btn('Criar', function () {
-          var n = clean(name.value, 16), k = slug(n);
-          if (k.length < 3) { toast('Nome muito curto.'); return; }
-          if (clans[k]) { toast('Esse nome já existe.'); return; }
-          db('clans/' + k).set({ name: n, owner: uid() }).then(function () { join(k, c); }, fail);
-        }, make);
-        el('h2', null, 'Clãs abertos', c);
-        Object.keys(clans).map(function (k) {
-          var m = members[k] || {};
-          return { id: k, name: clans[k].name, n: Object.keys(m).length, power: Object.keys(m).reduce(function (a, x) { return a + Number(m[x].level || 0); }, 0) };
-        }).sort(function (a, b) { return b.power - a.power; }).forEach(function (x, i) {
-          var line = el('div', 'card line', null, c);
-          el('span', null, (i + 1) + 'º ' + clean(x.name, 16) + ' · ' + x.n + ' membros · força ' + x.power, line);
-          btn('Entrar', function () { join(x.id, c); }, line);
-        });
-      });
-    }).catch(fail);
-  }
   G.online.init = function () {
     G.ui.addPanel('chat', '💬 Chat', chatPanel);
-    G.ui.addPanel('cla', '🛡️ Clãs', clanPanel);
+    G.ui.addPanel('cla', '🛡️ Clãs', G.clans.panel);
     G.ui.addPanel('rank', '🏆 Ranking', rankPanel);
     G.bus.on('levelup', function () { net.update(); publish(); });
   };
@@ -7371,6 +7340,161 @@ th.t0{color:#e8b585}th.t1{color:#8be895}th.t2{color:#8cc8ff}th.t3{color:#ffd95a}
 
 </script>
 <script>
+/* clans.js: clãs abertos ou privados, convites e comandos do líder */
+(function () {
+  'use strict';
+  var G = window.G;
+  var box = null, convidando = false, filtro = '';
+
+  function el(tag, cls, text, parent) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+  function btn(text, fn, parent) { var b = el('button', 'btn', text, parent); b.type = 'button'; b.onclick = fn; return b; }
+  function toast(m) { G.ui.toast(m); }
+  function db(p) { return G.cloud.db.ref(p); }
+  function uid() { return G.cloud.user && G.cloud.user.uid; }
+  function clean(t, n) { return String(t == null ? '' : t).replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, n); }
+  function fail() { toast('O servidor recusou. Confira se as regras novas estão no Firebase.'); }
+  function slug(n) { return n.toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); }
+  function val(p) { return db(p).get().then(function (s) { return s.val(); }); }
+  function redraw() { if (box && box.isConnected) panel(box); }
+
+  function join(id) {
+    return db('members/' + id + '/' + uid()).set({ name: G.state.name, level: G.state.level })
+      .then(function () { return db('userClan/' + uid()).set(id); });
+  }
+  /* sai do clã; o líder passa o comando ao membro de maior nível, ou apaga o clã se estiver sozinho */
+  function leave(id) {
+    return Promise.all([val('clans/' + id), val('members/' + id)]).then(function (r) {
+      var c = r[0], m = r[1] || {}, p = Promise.resolve();
+      var outros = Object.keys(m).filter(function (k) { return k !== uid(); }).sort(function (a, b) { return m[b].level - m[a].level; });
+      if (c && c.owner === uid() && outros.length) p = db('clans/' + id + '/owner').set(outros[0]);
+      return p.then(function () { return db('members/' + id + '/' + uid()).remove(); }).then(function () {
+        if (c && c.owner === uid() && !outros.length) return db('clans/' + id).remove();
+      }).then(function () { return db('userClan/' + uid()).remove(); });
+    });
+  }
+  /* aceitar um convite do correio */
+  function accept(id) {
+    return Promise.all([val('clans/' + id), val('userClan/' + uid())]).then(function (r) {
+      var convite = db('invites/' + uid() + '/' + id);
+      if (!r[0]) return convite.remove().then(function () { toast('Esse clã não existe mais.'); });
+      var sair = r[1] && r[1] !== id ? leave(r[1]) : Promise.resolve();
+      return sair.then(function () { return join(id); }).then(function () { return convite.remove(); })
+        .then(function () { toast('Você entrou no clã ' + clean(r[0].name, 16) + '!'); });
+    }).catch(fail);
+  }
+
+  function invitePanel(c, id, clan, m) {
+    var card = el('div', 'card gold', null, c);
+    el('h3', null, '✉️ Convidar para ' + clean(clan.name, 16), card);
+    btn('Voltar', function () { convidando = false; redraw(); }, card);
+    var busca = el('input', null, null, card);
+    busca.placeholder = 'Procurar pelo nome'; busca.maxLength = 20; busca.value = filtro;
+    busca.onchange = function () { filtro = busca.value; redraw(); };
+    Promise.all([db('ranking').orderByChild('score').limitToLast(200).get(), db('presence').get()]).then(function (r) {
+      var nomes = {}, rank = r[0].val() || {}, on = r[1].val() || {};
+      Object.keys(rank).forEach(function (k) { nomes[k] = { n: clean(rank[k].name, 20), l: rank[k].level }; });
+      Object.keys(on).forEach(function (k) { nomes[k] = { n: clean(on[k].name, 20), l: on[k].level, on: true }; });
+      var lista = Object.keys(nomes).filter(function (k) { return k !== uid() && !m[k] && nomes[k].n.toLowerCase().indexOf(filtro.toLowerCase()) >= 0; })
+        .sort(function (a, b) { return (nomes[b].on ? 1 : 0) - (nomes[a].on ? 1 : 0) || nomes[a].n.localeCompare(nomes[b].n); });
+      lista.forEach(function (k) {
+        var p = nomes[k], line = el('div', 'card line', null, c);
+        el('span', null, (p.on ? '🟢 ' : '') + p.n + ' · nível ' + Number(p.l || 1), line);
+        var b = btn('Convidar', function () {
+          b.disabled = true;
+          db('invites/' + k + '/' + id).set({ name: clan.name, from: clean(G.state.name, 20) || 'Herói', ts: Date.now() })
+            .then(function () { b.textContent = 'Enviado'; }, function () { b.disabled = false; fail(); });
+        }, line);
+      });
+      if (!lista.length) el('div', 'card', 'Nenhum jogador encontrado.', c);
+    }, fail);
+  }
+
+  function mine(c, id, clan, m) {
+    var lider = clan.owner === uid();
+    var card = el('div', 'card gold', null, c);
+    el('h3', null, '🛡️ ' + clean(clan.name, 16) + (clan.priv ? ' · 🔒 privado' : ' · aberto'), card);
+    if (clan.msg) el('p', null, '📣 ' + clean(clan.msg, 120), card);
+    if (lider) {
+      var row = el('div', 'row', null, card);
+      btn('✉️ Convidar', function () { convidando = true; filtro = ''; redraw(); }, row);
+      btn(clan.priv ? 'Abrir o clã' : '🔒 Deixar privado', function () { db('clans/' + id + '/priv').set(!clan.priv).then(redraw, fail); }, row);
+      var rec = el('div', 'row', null, card), input = el('input', null, null, rec);
+      input.maxLength = 120; input.placeholder = 'Recado do líder'; input.value = clan.msg || ''; input.style.flex = '1';
+      btn('Salvar', function () { db('clans/' + id + '/msg').set(clean(input.value, 120)).then(redraw, fail); }, rec);
+    }
+    Object.keys(m).sort(function (a, b) { return (b === clan.owner) - (a === clan.owner) || m[b].level - m[a].level; }).forEach(function (k) {
+      var line = el('div', 'card line', null, c);
+      el('span', null, (k === clan.owner ? '👑 ' : '• ') + clean(m[k].name, 20) + ' · nível ' + Number(m[k].level), line);
+      if (!lider || k === uid()) return;
+      var r = el('div', 'row', null, line);
+      btn('Dar liderança', function () {
+        if (window.confirm('Passar a liderança para ' + clean(m[k].name, 20) + '?')) db('clans/' + id + '/owner').set(k).then(redraw, fail);
+      }, r);
+      btn('Expulsar', function () {
+        if (window.confirm('Tirar ' + clean(m[k].name, 20) + ' do clã?')) db('members/' + id + '/' + k).remove().then(redraw, fail);
+      }, r);
+    });
+    var sair = el('div', 'card', null, c);
+    btn('Sair do clã', function () {
+      if (window.confirm('Sair do clã?')) leave(id).then(redraw, fail);
+    }, sair);
+    el('h2', null, 'Chat do clã', c);
+    G.online.chatBox(c, 'clanChat/' + id);
+  }
+
+  function lobby(c, clans, members) {
+    var make = el('div', 'card', null, c);
+    el('h3', null, 'Criar um clã', make);
+    var name = el('input', null, null, make);
+    name.maxLength = 16; name.placeholder = 'Nome do clã (3 a 16 letras)';
+    var lab = el('label', 'check', null, make), priv = el('input', null, null, lab);
+    priv.type = 'checkbox';
+    el('span', null, ' Privado (só entra com convite)', lab);
+    btn('Criar', function () {
+      var n = clean(name.value, 16), k = slug(n);
+      if (k.length < 3) { toast('Nome muito curto.'); return; }
+      if (clans[k]) { toast('Esse nome já existe.'); return; }
+      db('clans/' + k).set({ name: n, owner: uid(), priv: priv.checked }).then(function () { return join(k); }).then(redraw, fail);
+    }, make);
+    el('h2', null, 'Clãs', c);
+    Object.keys(clans).map(function (k) {
+      var m = members[k] || {};
+      return { id: k, name: clans[k].name, priv: clans[k].priv, n: Object.keys(m).length, power: Object.keys(m).reduce(function (a, x) { return a + Number(m[x].level || 0); }, 0) };
+    }).sort(function (a, b) { return b.power - a.power; }).forEach(function (x, i) {
+      var line = el('div', 'card line', null, c);
+      el('span', null, (i + 1) + 'º ' + clean(x.name, 16) + ' · ' + x.n + ' membros · força ' + x.power, line);
+      if (x.priv) el('small', null, '🔒 só convite', line);
+      else btn('Entrar', function () { join(x.id).then(redraw, fail); }, line);
+    });
+  }
+
+  function panel(c) {
+    box = c;
+    c.textContent = '';
+    if (!G.online.gate(c)) return;
+    var vez = c.vez = (c.vez || 0) + 1;
+    Promise.all([val('userClan/' + uid()), val('clans'), val('members')]).then(function (r) {
+      if (vez !== c.vez) return;
+      c.textContent = '';
+      var id = r[0], clans = r[1] || {}, members = r[2] || {}, m = members[id] || {};
+      if (id && clans[id] && m[uid()]) {
+        if (convidando && clans[id].owner === uid()) invitePanel(c, id, clans[id], m);
+        else mine(c, id, clans[id], m);
+      } else lobby(c, clans, members);
+    }).catch(fail);
+  }
+
+  G.clans = { panel: panel, accept: accept, redraw: redraw };
+})();
+
+</script>
+<script>
 /* gifts.js: presentes enviados pelo painel de ADM (o Firebase só aceita de quem tem o código) */
 (function () {
   'use strict';
@@ -7418,27 +7542,92 @@ th.t0{color:#e8b585}th.t1{color:#8be895}th.t2{color:#8cc8ff}th.t3{color:#ffd95a}
     return true;
   }
 
-  function entregar() {
-    var s = G.state, app = document.getElementById('app');
-    if (!s || !app || app.classList.contains('creating')) return;
-    Object.keys(fila).forEach(function (k) {
-      var f = fila[k];
-      s.flags = s.flags || {};
-      if (f.todos && s.flags['gift_' + k]) { delete fila[k]; return; }
-      if (!receber(f.g)) return;
+  /* ---------- correio: presentes e convites de clã ---------- */
+  var convites = {}, caixa = null, pegando = {};
+  var uid = function () { return G.cloud.user && G.cloud.user.uid; };
+
+  function descrever(g) {
+    var lista = opcoes(g.type), achado = lista.filter(function (o) { return o[0] === g.id; })[0];
+    var nome = achado ? achado[1].replace(/^★ (Exclusivo|ADM) · /, '★ ') : '';
+    var n = Math.floor(Number(g.n)) || 0;
+    if (g.type === 'gold') return n + ' de ouro';
+    if (g.type === 'xp') return n + ' de XP';
+    if (g.type === 'level') return n + ' nível(is)';
+    if (g.type === 'item') return n + 'x ' + nome;
+    if (g.type === 'pet') return 'Pet ' + nome;
+    if (g.type === 'class') return 'Classe ' + nome;
+    return nome || 'Presente';
+  }
+  function pendentes() {
+    var s = G.state;
+    Object.keys(fila).forEach(function (k) { if (fila[k].todos && s && s.flags && s.flags['gift_' + k]) delete fila[k]; });
+    return Object.keys(fila);
+  }
+  function avisar() {
+    var b = document.querySelector('.burger');
+    if (b) b.classList.toggle('tem-correio', pendentes().length + Object.keys(convites).length > 0);
+    if (caixa && caixa.isConnected) correio(caixa);
+  }
+  function pegar(k) {
+    var f = fila[k], s = G.state;
+    if (!f || pegando[k]) return;
+    pegando[k] = true;
+    var ref = f.todos ? null : db('gifts/to/' + uid() + '/' + k);
+    /* confere se ainda está lá: pode ter sido pego em outro aparelho */
+    (ref ? ref.get().then(function (x) { return x.exists(); }) : Promise.resolve(true)).then(function (existe) {
+      delete pegando[k];
+      if (!fila[k]) return;
+      if (existe) {
+        if (!receber(f.g)) { G.ui.toast('Mochila de pets cheia. Libere espaço e tente de novo.'); return; }
+        if (f.todos) { s.flags = s.flags || {}; s.flags['gift_' + k] = true; G.save(); } else ref.remove().catch(function () {});
+      }
       delete fila[k];
-      if (f.todos) { s.flags['gift_' + k] = true; G.save(); } else db('gifts/to/' + G.cloud.user.uid + '/' + k).remove().catch(function () {});
+      avisar();
+    }, function () { delete pegando[k]; });
+  }
+  function correio(c) {
+    caixa = c;
+    c.textContent = '';
+    if (!G.online.gate(c)) return;
+    var ks = pendentes(), cs = Object.keys(convites);
+    var topo = el('div', 'card gold', null, c);
+    el('h3', null, '📬 Correio', topo);
+    el('p', null, ks.length + cs.length ? ks.length + ' presente(s) · ' + cs.length + ' convite(s)' : 'Nada novo por aqui.', topo);
+    if (ks.length > 1) el('button', 'btn buy', 'Pegar todos os presentes', topo).onclick = function () { ks.forEach(pegar); };
+    cs.forEach(function (id) {
+      var v = convites[id] || {}, line = el('div', 'card line', null, c);
+      el('span', null, '🛡️ ' + String(v.from || 'Alguém').slice(0, 20) + ' chamou você para o clã ' + String(v.name || id).slice(0, 16), line);
+      var r = el('div', 'row', null, line);
+      el('button', 'btn buy', 'Aceitar', r).onclick = function () { this.disabled = true; G.clans.accept(id); };
+      el('button', 'btn', 'Recusar', r).onclick = function () { db('invites/' + uid() + '/' + id).remove().catch(function () {}); };
+    });
+    ks.forEach(function (k) {
+      var line = el('div', 'card line', null, c);
+      el('span', null, '🎁 ' + descrever(fila[k].g), line);
+      el('button', 'btn buy', 'Pegar', line).onclick = function () { pegar(k); };
     });
   }
+  var avisou = 0;
+  function chegou() {
+    avisar();
+    if (Date.now() - avisou > 8000 && pendentes().length + Object.keys(convites).length) { avisou = Date.now(); G.ui.toast('📬 Chegou correio! Abra o Menu.'); }
+  }
   function ouvir() {
-    if (ouvindo || !G.cloud.user || !G.state) return;
+    if (!G.state) return;
+    G.ui.addPanel('correio', '📬 Correio', correio);
+    if (ouvindo || !uid()) return;
     ouvindo = true;
-    db('gifts/to/' + G.cloud.user.uid).on('child_added', function (x) { fila[x.key] = { g: x.val() || {} }; }, function () {});
+    db('gifts/to/' + uid()).on('child_added', function (x) { fila[x.key] = { g: x.val() || {} }; chegou(); }, function () {});
     db('gifts/all').on('child_added', function (x) {
       var g = x.val() || {};
-      if (Date.now() - (Number(g.ts) || 0) < VALIDADE) fila[x.key] = { g: g, todos: true };
+      if (Date.now() - (Number(g.ts) || 0) < VALIDADE) { fila[x.key] = { g: g, todos: true }; chegou(); }
     }, function () {});
-    setInterval(entregar, 2000);
+    db('invites/' + uid()).on('value', function (x) {
+      var antes = Object.keys(convites).length, novo = x.val() || {};
+      if (JSON.stringify(novo) === JSON.stringify(convites)) return;
+      convites = novo;
+      if (Object.keys(convites).length > antes) chegou(); else avisar();
+    }, function () {});
   }
 
   /* ---------- aba de doação (só ADM) ---------- */
@@ -7496,11 +7685,11 @@ th.t0{color:#e8b585}th.t1{color:#8be895}th.t2{color:#8cc8ff}th.t3{color:#ffd95a}
     b.type = 'button';
     b.onclick = function () {
       var g = { type: tipo, id: lista.length ? qual : '', n: Math.floor(Number(num.value)) || 0, ts: Date.now() };
-      if (para === 'eu') { aviso.textContent = receber(g) ? 'Entregue para você.' : 'Mochila de pets cheia.'; return; }
-      var destino = para === 'todos' ? 'gifts/all' : 'gifts/to/' + para;
+      if (para === 'eu' && !logado) { aviso.textContent = receber(g) ? 'Entregue para você.' : 'Mochila de pets cheia.'; return; }
+      var destino = para === 'todos' ? 'gifts/all' : 'gifts/to/' + (para === 'eu' ? uid() : para);
       if (para === 'todos' && !window.confirm('Enviar para TODOS os jogadores?')) return;
       b.disabled = true;
-      db(destino).push(g).then(function () { aviso.textContent = 'Presente enviado! Chega quando a pessoa estiver no jogo.'; b.disabled = false; },
+      db(destino).push(g).then(function () { aviso.textContent = 'Presente enviado! Está no Correio.'; b.disabled = false; },
         function () { aviso.textContent = 'O Firebase recusou. Confira se as regras novas foram publicadas.'; b.disabled = false; });
     };
   }
