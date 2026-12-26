@@ -53,6 +53,10 @@
     var doar = el('button', 'btn buy', '🎁 Doar coisas', c.lastChild);
     doar.type = 'button';
     doar.onclick = function () { G.gifts.panel(c, function () { panel(c); }); };
+    group('🚫 Banimento', [], 'Bloquear ou liberar jogadores.');
+    var ban = el('button', 'btn', 'Banir jogadores', c.lastChild);
+    ban.type = 'button';
+    ban.onclick = function () { G.ban.panel(c, function () { panel(c); }); };
     var ev = G.event.info(), logged = !!G.cloud.user;
     if (ev) group('🔥 Evento em andamento', [['⚔️ Entrar', G.event.join], ['Encerrar evento', G.event.stop]], 'Vida do Colosso: ' + Math.ceil(ev.left) + ' de ' + ev.hp);
     else group('🔥 Evento global: Colosso do Eclipse', [

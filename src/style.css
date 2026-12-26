@@ -429,3 +429,4 @@ th.t0{color:#e8b585}th.t1{color:#8be895}th.t2{color:#8cc8ff}th.t3{color:#ffd95a}
 label.check{display:flex;align-items:center;gap:6px;margin:6px 0;font-size:13px}
 label.check input{width:20px;height:20px;flex:none}
 .burger.tem-correio::after{content:'';position:absolute;top:-4px;right:-4px;width:14px;height:14px;border-radius:50%;background:#ff3a4a;border:2px solid #fff}
+.banido{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;padding:20px;background:#0c0722;text-align:center}
