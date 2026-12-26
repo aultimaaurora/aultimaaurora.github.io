@@ -85,6 +85,10 @@
         : typeof v === typeof d;
       if (ok) s[k] = v;
     });
+    /* tudo que os outros módulos guardam (pets, classes, poderes nos botões...) também volta */
+    Object.keys(saved).forEach(function (k) {
+      if (!(k in s) && k !== '__proto__') s[k] = saved[k];
+    });
     if (G.data.maps && !G.data.maps[s.mapId]) {
       var p = startPos('vila');
       s.mapId = 'vila'; s.x = p.x; s.y = p.y;

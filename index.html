@@ -446,7 +446,7 @@ label.check input{width:20px;height:20px;flex:none}
 </style>
 <div id="app"></div>
 <script src="firebase-config.js"></script>
-<script>window.APP_VERSION = 'a173c9ef151a';</script>
+<script>window.APP_VERSION = '1622c7c8d3c6';</script>
 <script>if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' });</script>
 <script>
 /* core.js: espaco global G, barramento de eventos, estado e salvamento */
@@ -535,6 +535,10 @@ label.check input{width:20px;height:20px;flex:none}
         : typeof d === 'number' ? Number.isFinite(v)
         : typeof v === typeof d;
       if (ok) s[k] = v;
+    });
+    /* tudo que os outros módulos guardam (pets, classes, poderes nos botões...) também volta */
+    Object.keys(saved).forEach(function (k) {
+      if (!(k in s) && k !== '__proto__') s[k] = saved[k];
     });
     if (G.data.maps && !G.data.maps[s.mapId]) {
       var p = startPos('vila');
