@@ -447,7 +447,7 @@ label.check input{width:20px;height:20px;flex:none}
 </style>
 <div id="app"></div>
 <script src="firebase-config.js"></script>
-<script>window.APP_VERSION = '30b070a81527';</script>
+<script>window.APP_VERSION = '733a6ad423a7';</script>
 <script>if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' });</script>
 <script>
 /* core.js: espaco global G, barramento de eventos, estado e salvamento */
@@ -4602,19 +4602,33 @@ label.check input{width:20px;height:20px;flex:none}
   function fight(body, slot, dt) {
     var s = G.state, sp = species[body.id], me = byU(body.u);
     if (!me) return;
-    var target = null, range = sp.ranged ? 5 : 3.5;
-    G.combat.enemies.forEach(function (e) {
+    /* escolhe o inimigo mais perto, preferindo quem está à vista */
+    var target = null, best = 1e9, range = sp.ranged ? 5 : 3.5, C = G.combat;
+    C.enemies.forEach(function (e) {
       var d = Math.hypot(e.x - s.x, e.y - s.y);
-      if (d < range) { range = d; target = e; }
+      if (d >= range) return;
+      var nota = d + (C.sight(body, e) ? 0 : 100);
+      if (nota < best) { best = nota; target = e; }
     });
+    var ve = !!target && C.sight(body, target);
     var back = SLOTS[slot][0], side = SLOTS[slot][1], f = s.facing;
-    var gx = s.x - f.x * back + f.y * side, gy = s.y - f.y * back - f.x * side, stop = 0.15;
-    if (target) { gx = target.x + (slot - 1) * 0.3; gy = target.y; stop = sp.ranged ? 3 : 0.7; }
-    var dx = gx - body.x, dy = gy - body.y, d = Math.hypot(dx, dy);
-    if (Math.hypot(body.x - s.x, body.y - s.y) > 7) { body.x = s.x; body.y = s.y; }
-    else if (d > stop) { var step = Math.min(d - stop, (target ? 5 : 4.5) * dt); body.x += dx / d * step; body.y += dy / d * step; }
+    var goal = { x: s.x - f.x * back + f.y * side, y: s.y - f.y * back - f.x * side }, stop = 0.15;
+    if (target) { goal = { x: target.x, y: target.y }; stop = ve ? (sp.ranged ? 3 : 0.7) : 0.1; }
+    else if (!C.sight(s, goal)) goal = { x: s.x, y: s.y };
+    var d = Math.hypot(goal.x - body.x, goal.y - body.y);
+    if (Math.hypot(body.x - s.x, body.y - s.y) > 7) { body.x = s.x; body.y = s.y; body.nav = null; }
+    else if (d > stop) {
+      var rumo = C.steer(body, goal, 0.18, dt);
+      /* sem caminho até o inimigo: volta para o dono */
+      if (!rumo) { target = null; rumo = C.steer(body, s, 0.18, dt); }
+      if (rumo) {
+        var dx = rumo.x - body.x, dy = rumo.y - body.y, l = Math.hypot(dx, dy);
+        var step = Math.min(l, rumo === goal ? d - stop : l, (target ? 5 : 4.5) * dt);
+        if (l > 0.001 && step > 0 && !C.moveBody(body, dx / l * step, dy / l * step, 0.15)) { body.x += dx / l * step; body.y += dy / l * step; }
+      }
+    }
     body.timer -= dt;
-    if (target && body.timer <= 0) {
+    if (target && body.timer <= 0 && C.sight(body, target)) {
       var tx = target.x - body.x, ty = target.y - body.y, td = Math.hypot(tx, ty) || 1;
       var dmg = s.atk * power(me) * (sp.cd / 1.2);
       var hit = false;
@@ -4710,6 +4724,43 @@ label.check input{width:20px;height:20px;flex:none}
       if (!walkable(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t)) return false;
     }
     return true;
+  }
+
+  /* dá para ir em linha reta sem esbarrar (considera a largura do corpo) */
+  function open(a, b, r) {
+    var d = dist(a, b) || 1, ox = -(b.y - a.y) / d * r, oy = (b.x - a.x) / d * r;
+    return clearLine(a, b) && clearLine({ x: a.x + ox, y: a.y + oy }, { x: b.x + ox, y: b.y + oy }) &&
+      clearLine({ x: a.x - ox, y: a.y - oy }, { x: b.x - ox, y: b.y - oy });
+  }
+  /* caminho por quadrados livres (busca em largura) */
+  function path(a, b) {
+    var m = mapDef(mapId);
+    if (!m) return null;
+    var w = m.w, start = Math.floor(a.y) * w + Math.floor(a.x), goal = Math.floor(b.y) * w + Math.floor(b.x);
+    var from = new Map([[start, -1]]), queue = [start];
+    for (var i = 0; i < queue.length && !from.has(goal); i++) {
+      var c = queue[i], x = c % w, y = (c - x) / w;
+      [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]].forEach(function (p) {
+        var k = p[1] * w + p[0];
+        if (p[0] < 0 || p[1] < 0 || p[0] >= w || p[1] >= m.h || from.has(k) || !walkable(p[0] + 0.5, p[1] + 0.5)) return;
+        from.set(k, c); queue.push(k);
+      });
+    }
+    if (!from.has(goal)) return null;
+    var out = [];
+    for (var n = goal; n !== start && n !== -1; n = from.get(n)) out.unshift({ x: n % w + 0.5, y: Math.floor(n / w) + 0.5 });
+    return out;
+  }
+  /* para onde andar agora para chegar em b, dando a volta nos obstáculos; null se não há caminho */
+  function steer(o, b, r, dt) {
+    if (open(o, b, r)) { o.nav = null; return b; }
+    var key = Math.floor(b.x) + ':' + Math.floor(b.y), n = o.nav;
+    if (n) n.t -= dt;
+    if (!n || n.t <= 0 || n.key !== key) n = o.nav = { key: key, t: 0.5, path: path(o, b) };
+    var p = n.path;
+    if (!p || !p.length) return null;
+    while (p.length > 1 && (dist(o, p[0]) < 0.2 || open(o, p[1], r))) p.shift();
+    return p[0];
   }
 
   function facing() {
@@ -4990,8 +5041,10 @@ label.check input{width:20px;height:20px;flex:none}
     e.hitCd -= dt; e.aggro -= dt;
     var d = dist(e, s), speed = num(e.def.speed, 1.5), dx = 0, dy = 0;
     var chase = e.aggro > 0 || (d < (e.boss ? AGGRO + 1 : AGGRO) && clearLine(e, s));
-    if (chase && d < LEASH + 2) {
-      if (d > 0.45) { dx = (s.x - e.x) / d; dy = (s.y - e.y) / d; }
+    var rumo = chase && d < LEASH + 2 ? steer(e, s, e.r * 0.9, dt) : null;
+    if (rumo) {
+      var dr = dist(e, rumo) || 1;
+      if (d > 0.45 || !clearLine(e, s)) { dx = (rumo.x - e.x) / dr; dy = (rumo.y - e.y) / dr; }
     } else if (dist(e, { x: e.homeX, y: e.homeY }) > 3) {
       var h = Math.hypot(e.homeX - e.x, e.homeY - e.y);
       dx = (e.homeX - e.x) / h * 0.6; dy = (e.homeY - e.y) / h * 0.6;
@@ -5013,7 +5066,7 @@ label.check input{width:20px;height:20px;flex:none}
         e.wt = 0;
       }
     }
-    if (e.hitCd <= 0 && invuln <= 0 && dist(e, s) <= CONTACT_DIST + (e.r - 0.32)) {
+    if (e.hitCd <= 0 && invuln <= 0 && dist(e, s) <= CONTACT_DIST + (e.r - 0.32) && clearLine(e, s)) {
       e.hitCd = CONTACT_CD;
       hurtPlayer(e);
     }
@@ -5092,7 +5145,7 @@ label.check input{width:20px;height:20px;flex:none}
   }
 
   G.combat = {
-    buffs: buffs, fields: fields, spawnCustom: spawnCustom, remove: remove, strike: strike, ring: ring,
+    buffs: buffs, fields: fields, sight: clearLine, steer: steer, moveBody: move, spawnCustom: spawnCustom, remove: remove, strike: strike, ring: ring,
     reset: reset, update: update, attack: attack, cast: cast,
     enemies: enemies, cooldowns: cooldowns, projectiles: projectiles, effects: effects, damage: damageEnemy
   };
@@ -8195,7 +8248,7 @@ label.check input{width:20px;height:20px;flex:none}
     var s = S();
     G.combat.enemies.slice().forEach(function (e) {
       var m = BOSS_MOVES[e.id];
-      if (!m || Math.hypot(e.x - s.x, e.y - s.y) > 8) return;
+      if (!m || Math.hypot(e.x - s.x, e.y - s.y) > 8 || !G.combat.sight(e, s)) return; /* só ataca quando vê o herói */
       var t = timers.get(e) || { slam: 3, rain: 5, call: 8, special: 6, next: 0 };
       timers.set(e, t);
       var rage = e.hp < e.maxHp * 0.4 ? 0.65 : 1;

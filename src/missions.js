@@ -355,7 +355,7 @@
     var s = S();
     G.combat.enemies.slice().forEach(function (e) {
       var m = BOSS_MOVES[e.id];
-      if (!m || Math.hypot(e.x - s.x, e.y - s.y) > 8) return;
+      if (!m || Math.hypot(e.x - s.x, e.y - s.y) > 8 || !G.combat.sight(e, s)) return; /* só ataca quando vê o herói */
       var t = timers.get(e) || { slam: 3, rain: 5, call: 8, special: 6, next: 0 };
       timers.set(e, t);
       var rage = e.hp < e.maxHp * 0.4 ? 0.65 : 1;

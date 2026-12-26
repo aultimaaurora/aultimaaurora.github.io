@@ -209,19 +209,33 @@
   function fight(body, slot, dt) {
     var s = G.state, sp = species[body.id], me = byU(body.u);
     if (!me) return;
-    var target = null, range = sp.ranged ? 5 : 3.5;
-    G.combat.enemies.forEach(function (e) {
+    /* escolhe o inimigo mais perto, preferindo quem está à vista */
+    var target = null, best = 1e9, range = sp.ranged ? 5 : 3.5, C = G.combat;
+    C.enemies.forEach(function (e) {
       var d = Math.hypot(e.x - s.x, e.y - s.y);
-      if (d < range) { range = d; target = e; }
+      if (d >= range) return;
+      var nota = d + (C.sight(body, e) ? 0 : 100);
+      if (nota < best) { best = nota; target = e; }
     });
+    var ve = !!target && C.sight(body, target);
     var back = SLOTS[slot][0], side = SLOTS[slot][1], f = s.facing;
-    var gx = s.x - f.x * back + f.y * side, gy = s.y - f.y * back - f.x * side, stop = 0.15;
-    if (target) { gx = target.x + (slot - 1) * 0.3; gy = target.y; stop = sp.ranged ? 3 : 0.7; }
-    var dx = gx - body.x, dy = gy - body.y, d = Math.hypot(dx, dy);
-    if (Math.hypot(body.x - s.x, body.y - s.y) > 7) { body.x = s.x; body.y = s.y; }
-    else if (d > stop) { var step = Math.min(d - stop, (target ? 5 : 4.5) * dt); body.x += dx / d * step; body.y += dy / d * step; }
+    var goal = { x: s.x - f.x * back + f.y * side, y: s.y - f.y * back - f.x * side }, stop = 0.15;
+    if (target) { goal = { x: target.x, y: target.y }; stop = ve ? (sp.ranged ? 3 : 0.7) : 0.1; }
+    else if (!C.sight(s, goal)) goal = { x: s.x, y: s.y };
+    var d = Math.hypot(goal.x - body.x, goal.y - body.y);
+    if (Math.hypot(body.x - s.x, body.y - s.y) > 7) { body.x = s.x; body.y = s.y; body.nav = null; }
+    else if (d > stop) {
+      var rumo = C.steer(body, goal, 0.18, dt);
+      /* sem caminho até o inimigo: volta para o dono */
+      if (!rumo) { target = null; rumo = C.steer(body, s, 0.18, dt); }
+      if (rumo) {
+        var dx = rumo.x - body.x, dy = rumo.y - body.y, l = Math.hypot(dx, dy);
+        var step = Math.min(l, rumo === goal ? d - stop : l, (target ? 5 : 4.5) * dt);
+        if (l > 0.001 && step > 0 && !C.moveBody(body, dx / l * step, dy / l * step, 0.15)) { body.x += dx / l * step; body.y += dy / l * step; }
+      }
+    }
     body.timer -= dt;
-    if (target && body.timer <= 0) {
+    if (target && body.timer <= 0 && C.sight(body, target)) {
       var tx = target.x - body.x, ty = target.y - body.y, td = Math.hypot(tx, ty) || 1;
       var dmg = s.atk * power(me) * (sp.cd / 1.2);
       var hit = false;
