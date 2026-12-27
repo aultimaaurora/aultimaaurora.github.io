@@ -464,7 +464,11 @@
       var b = btn(x[1] + (G.sound.prefs[x[0]] ? ': sim' : ': não'), function () { b.textContent = x[1] + (G.sound.toggle(x[0]) ? ': sim' : ': não'); }, snd);
     });
     btn('📲 Instalar no celular', install, c);
-    if (G.cloud.user) btn('Sair da conta Google', G.cloud.logout, c);
+    if (G.cloud.user) {
+      el('div', 'card', '☁️ Conta: ' + (G.cloud.user.email || G.cloud.user.displayName || 'Google'), c);
+      btn('🔄 Trocar de conta Google', trocarConta, c);
+      btn('Sair da conta Google', G.cloud.logout, c);
+    }
     transfer(c);
     btn('⛶ Tela cheia / deitar', fullscreen, c);
     btn('Mudar aparência', function () { closePanel(); G.engine.stop(); creator(function () { G.save(); play(); }); }, c);
@@ -479,6 +483,11 @@
     refresh();
   }
 
+  function trocarConta() {
+    if (G.state) G.save();
+    G.cloud.login().then(function (mudou) { if (!mudou) toast('Você continua na mesma conta.'); }).catch(function () { toast('Não foi possível trocar de conta.'); });
+  }
+
   function showTitle() {
     var t = el('div', 'layer title', null, app);
     el('h1', null, G.data.lore.title, t);
@@ -489,10 +498,11 @@
     var wait = el('p', null, 'Carregando seu progresso…', t);
     G.cloud.ready.then(function () {
       var saved = G.load();
-      wait.textContent = G.cloud.status === 'conta' ? '☁️ Conectado: ' + (G.cloud.user.displayName || 'conta Google') : '💾 Progresso salvo só neste aparelho';
+      wait.textContent = G.cloud.status === 'conta' ? '☁️ Conectado: ' + (G.cloud.user.email || G.cloud.user.displayName || 'conta Google') : '💾 Progresso salvo só neste aparelho';
       if (G.cloud.configured && !G.cloud.user) btn('🔐 Entrar com Google', function () {
         G.cloud.login().then(function () { t.remove(); showTitle(); }).catch(function () { toast('Não foi possível entrar.'); });
       }, t, 'btn google');
+      if (G.cloud.user) btn('🔄 Trocar de conta Google', trocarConta, t, 'btn ghost');
       if (saved) btn('Continuar: ' + G.state.name + ' (nível ' + G.state.level + ')', function () {
         t.remove();
         if (G.pets.owns(G.state.pet)) play(); else creator(function () { G.save(); play(); });

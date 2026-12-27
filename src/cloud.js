@@ -2,18 +2,35 @@
 (function () {
   'use strict';
   var G = window.G, KEY = 'aventura.v1';
-  var localSave = G.save, timer = 0, listeners = [];
+  var localSave = G.save, timer = 0, listeners = [], trocando = false, DONO = 'aventura.dono';
+
+  /* cada conta Google tem a sua cópia neste aparelho; KEY é sempre a da conta em uso */
+  function ler(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function gravar(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { /* sem armazenamento */ } }
+  function guardar(dono) { var atual = ler(KEY); if (atual) gravar(KEY + '.u.' + dono, atual); }
+  function assumir(uid) {
+    var dono = ler(DONO);
+    if (dono && dono !== uid) { guardar(dono); gravar(KEY, ler(KEY + '.u.' + uid)); }
+    gravar(DONO, uid);
+  }
+  /* depois de trocar de conta a página recarrega: nada do jogo anterior pode ser salvo na nova */
+  function trocar(uid) {
+    trocando = true; clearTimeout(timer); timer = 0;
+    assumir(uid);
+    location.reload();
+  }
   G.cloud = { status: 'local', remote: null, user: null, db: null, configured: !!window.FIREBASE_CONFIG, onUser: function (f) { listeners.push(f); if (G.cloud.user) f(G.cloud.user); } };
 
   function flush() {
     timer = 0;
     var c = G.cloud;
-    if (!c.user || !G.state) return;
-    c.db.ref('saves/' + c.user.uid).set({ json: JSON.stringify(G.state) }).then(function () { c.status = 'conta'; }, function () { c.status = 'local'; });
+    if (!c.user || !G.state || trocando) return Promise.resolve();
+    var envio = c.db.ref('saves/' + c.user.uid).set({ json: JSON.stringify(G.state) }).then(function () { c.status = 'conta'; }, function () { c.status = 'local'; });
     if (G.online) G.online.publish();
+    return envio;
   }
   G.save = function () {
-    if (!G.state) return false;
+    if (!G.state || trocando) return false;
     G.state.savedAt = Date.now();
     G.cloud.remote = null;
     var ok = localSave();
@@ -42,6 +59,10 @@
     G.cloud.db = firebase.database();
     await new Promise(function (done) {
       firebase.auth().onAuthStateChanged(async function (u) {
+        if (trocando) return;
+        var antes = G.cloud.user;
+        if (u && antes && u.uid !== antes.uid) { trocar(u.uid); return; } /* trocou em outra aba */
+        if (u) assumir(u.uid);
         G.cloud.user = u;
         G.cloud.status = u ? 'conta' : 'local';
         if (u) {
@@ -52,14 +73,37 @@
       });
     });
   }
+  /* serve para entrar e para trocar de conta: o Google sempre mostra a lista de contas */
   G.cloud.login = function () {
     if (!window.firebase) return Promise.reject(new Error('indisponível'));
-    return firebase.auth().signInWithPopup(new firebase.auth.GoogleAuthProvider()).then(function (r) {
-      G.cloud.user = r.user;
-      return pull(r.user);
-    });
+    var antes = G.cloud.user && G.cloud.user.uid;
+    if (antes) { clearTimeout(timer); flush(); }
+    var google = new firebase.auth.GoogleAuthProvider();
+    google.setCustomParameters({ prompt: 'select_account' });
+    trocando = true; /* o aviso de login é tratado aqui */
+    return firebase.auth().signInWithPopup(google).then(async function (r) {
+      var uid = r.user.uid;
+      if (uid === antes) { trocando = false; return false; }
+      /* jogo feito sem conta não pode apagar o progresso que a conta já tem */
+      if (!ler(DONO)) {
+        var tem = false;
+        try { tem = (await G.cloud.db.ref('saves/' + uid).get()).exists(); } catch (e) { tem = true; }
+        if (tem) { guardar('convidado'); gravar(KEY, null); }
+      }
+      trocar(uid);
+      return true;
+    }, function (e) { trocando = false; throw e; });
   };
-  G.cloud.logout = function () { return firebase.auth().signOut().then(function () { location.reload(); }); };
+  G.cloud.logout = function () {
+    clearTimeout(timer);
+    var fim = flush();
+    return Promise.race([fim, new Promise(function (r) { setTimeout(r, 3000); })]).then(function () {
+      trocando = true;
+      var dono = ler(DONO);
+      if (dono) { guardar(dono); gravar(KEY, null); gravar(DONO, null); }
+      return firebase.auth().signOut();
+    }).then(function () { location.reload(); });
+  };
   G.cloud.ready = G.cloud.configured
     ? Promise.race([connect().catch(function (e) { console.warn('firebase', e && e.message); }), new Promise(function (r) { setTimeout(r, 8000); })])
     : Promise.resolve();
