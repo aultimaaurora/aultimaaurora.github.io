@@ -18,7 +18,7 @@
     praia: 'A Costa das Marés. Foi daqui que o barco de Morvan partiu.',
     floresta: 'A Floresta do Crepúsculo. A leste fica a caverna onde está o primeiro Fragmento.',
     pantano: 'O Pântano Sussurrante. Uma bruxa que disse não a Morvan vive aqui.',
-    caverna: 'A Caverna dos Ecos. Procure o portal vermelho: o primeiro Fragmento está do outro lado.',
+    caverna: 'A Caverna dos Ecos. Procure a entrada com tochas: o primeiro Fragmento está do outro lado.',
     neve: 'Os Picos Gelados. O segundo Fragmento dorme com o Yeti.',
     vulcao: 'O Monte Ignar. O calor aqui é o choro de um dragão acorrentado.',
     castelo: 'O Castelo Sem Manhã. O quarto Fragmento está na coroa do rei.',

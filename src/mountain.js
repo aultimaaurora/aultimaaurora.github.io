@@ -85,7 +85,7 @@
         h.set('mt_b' + i);
         G.sound.play('mission');
         h.around(['cabra', 'aguia', 'troll'][i], G.state.x, G.state.y, 3, 'farol_' + i);
-        if (count('mt_b', 3) === 3) { h.set('key_roc'); h.pay(2000, 4000); h.say('O pico se abre', ['Os três faróis brilham. O portal vermelho do Pico do Trovão apareceu. O Roc está esperando.']); }
+        if (count('mt_b', 3) === 3) { h.set('key_roc'); h.pay(2000, 4000); h.say('O pico se abre', ['Os três faróis brilham. A entrada do Pico do Trovão apareceu. O Roc está esperando.']); }
         else h.toast('Farol ' + count('mt_b', 3) + ' de 3 aceso. Defenda-se!');
       } }));
     });
@@ -95,7 +95,7 @@
   G.bus.on('map', function (id) {
     if (!G.state || G.state.flags.mt_aviso || !F('boss_yeti') || (id !== 'neve' && id !== 'vila')) return;
     G.state.flags.mt_aviso = true;
-    setTimeout(function () { G.mission.helpers.toast('Nova trilha: Montanha do Trovão. O portal fica nos Picos Gelados.'); }, 900);
+    setTimeout(function () { G.mission.helpers.toast('Nova trilha: Montanha do Trovão. A escalada começa nos Picos Gelados.'); }, 900);
   });
 
   G.mountain = {

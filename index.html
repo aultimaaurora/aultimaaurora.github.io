@@ -447,19 +447,24 @@ label.check input{width:20px;height:20px;flex:none}
 /* viagem entre lugares (não bloqueia o toque) */
 .viagem{position:fixed;inset:0;z-index:60;pointer-events:none;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;
 background:radial-gradient(circle,#3a2180 0,#160b38 45%,#07030f 100%);animation:viagemAbre 1.8s ease-in forwards}
-.viagem i{position:absolute;left:50%;top:50%;width:30vmin;height:30vmin;margin:-15vmin;border-radius:50%;border:3px solid transparent;border-top-color:#c9b8ff;border-bottom-color:#6fe8ff;opacity:0;animation:viagemGira 1.5s ease-out forwards}
-.viagem b{position:absolute;left:50%;top:50%;width:0;height:0}
-.viagem u{position:absolute;left:0;top:0;width:14vmin;height:2px;background:linear-gradient(90deg,transparent,#e8dcff);animation:viagemRaio .8s linear infinite;opacity:0}
+.viagem i{font-style:normal;font-size:min(20vw,84px);line-height:1;animation:viagemVai 1.8s ease-in-out forwards}
+.viagem i svg{width:1em;height:1em}
+.viagem s{width:200%;height:6px;margin:6px 0 14px;background:repeating-linear-gradient(90deg,#ffe9a8 0 22px,transparent 22px 44px);opacity:.6;animation:viagemChao 1.8s linear}
+.viagem.v-barco{background:linear-gradient(#7ec8ee 0,#2a7ab8 55%,#0c3a66 100%)}
+.viagem.v-balao,.viagem.v-fenda{background:linear-gradient(#5a9cf0 0,#b9d8ff 60%,#f4e2c4 100%)}
+.viagem.v-camelo{background:linear-gradient(#f0a860 0,#c0703a 60%,#5a2a14 100%)}
+.viagem.v-trilha,.viagem.v-passarela{background:linear-gradient(#2f6a58 0,#1c4438 60%,#0c1f1a 100%)}
+.viagem.v-gruta,.viagem.v-porta{background:radial-gradient(circle,#3a2a3a 0,#140d18 50%,#050307 100%)}
+@keyframes viagemVai{0%{transform:translate(-45vw,0)}25%{transform:translate(-12vw,-8px)}50%{transform:translate(0,0)}75%{transform:translate(12vw,-8px)}100%{transform:translate(45vw,0)}}
+@keyframes viagemChao{to{background-position-x:-260px}}
 .viagem small{position:relative;color:#c9b8ff;letter-spacing:3px;text-transform:uppercase;font-size:12px;animation:viagemNome .5s .15s both}
 .viagem h2{position:relative;margin:4px 16px;color:#ffe9a8;font-size:min(8vw,38px);text-align:center;text-shadow:0 0 18px #7a4aff,0 3px 0 #1a0b33;animation:viagemNome .5s .25s both}
-@keyframes viagemGira{0%{opacity:0;transform:scale(.2) rotate(0)}30%{opacity:1}100%{opacity:0;transform:scale(4) rotate(320deg)}}
-@keyframes viagemRaio{0%{opacity:0;transform:translateX(8vmin)}30%{opacity:.8}100%{opacity:0;transform:translateX(70vmax)}}
 @keyframes viagemNome{from{opacity:0;transform:translateY(16px) scale(.85)}to{opacity:1;transform:none}}
 @keyframes viagemAbre{0%,68%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(1.5);visibility:hidden}}
 </style>
 <div id="app"></div>
 <script src="firebase-config.js"></script>
-<script>window.APP_VERSION = 'e58bb7242e9c';</script>
+<script>window.APP_VERSION = '3218ce377111';</script>
 <script>if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' });</script>
 <script>
 /* core.js: espaco global G, barramento de eventos, estado e salvamento */
@@ -1004,7 +1009,7 @@ background:radial-gradient(circle,#3a2180 0,#160b38 45%,#07030f 100%);animation:
       crianca: n('Tico', '🧒', L('m', 0, '#a5673f', '#c23b4e', '#17120f', 3),
         ["Você já viu o sol? Eu não lembro a cor dele.", "A Lia brincava comigo. Ela dizia que o homem de manto verde dava medo.", "Se você achar a Lia, fala que eu guardei o lugar dela."]),
       guarda: n('Sargento Rocha', '💂', L('m', 1, '#e8b791', '#3b6fd4', '#4a2c1a', 0),
-        ["Os campos ficam a oeste, a floresta a leste, e a praia ao sul.", "A caverna fica depois da floresta. Lá dentro, o portal vermelho leva ao chefe."]),
+        ["Os campos ficam a oeste, a floresta a leste, e a praia ao sul.", "A caverna fica depois da floresta. Lá dentro, a gruta com tochas leva ao chefe."]),
       fazendeira: n('Dona Cida', '👩‍🌾', L('f', 0, '#a5673f', '#7b4fc9', '#e9e9ee', 2, '#e3b64f'),
         ['Os javalis estão acabando com a plantação!', 'Limpe os campos e a vila volta a ter pão.']),
       apicultor: n('Seu Bento', '🧑‍🌾', L('m', 0, '#f0c4a0', '#e3b64f', '#c9c9c9', 0, '#e9e9ee'),
@@ -1025,7 +1030,7 @@ background:radial-gradient(circle,#3a2180 0,#160b38 45%,#07030f 100%);animation:
       minerador: n('Gil, o Minerador', '⛏️', L('m', 1, '#e8b791', '#b87a2c', '#4a2c1a', 0, '#e3b64f'),
         ["Os cristais guardam memórias. Num deles ouvi uma menina cantando.", "Ao norte, os Picos Gelados, para quem já venceu o Golem. Nível 11, e leve poções."]),
       montanhista: n('Ayla, a Montanhista', '🧗', L('f', 1, '#c98d65', '#c23b4e', '#4a2c1a', 2),
-        ["O Yeti dorme abraçado num espelho e num pedaço de sol.", "Procure o portal vermelho e tenha cuidado."],
+        ["O Yeti dorme abraçado num espelho e num pedaço de sol.", "Procure a gruta com tochas e tenha cuidado."],
         ['boss_yeti', ["Dois Fragmentos! O próximo está com o dragão, no Monte Ignar, a leste da caverna."]]),
       xama: n('Xamã Uru', '🔮', L('m', 0, '#7a4a2c', '#4ab5c4', '#e9e9ee', 1, '#1f6f8a'),
         ["O frio conserva. Uma alma presa também.", "O sino que você carrega foi feito para chamar Lia de volta."]),
@@ -2117,7 +2122,7 @@ background:radial-gradient(circle,#3a2180 0,#160b38 45%,#07030f 100%);animation:
         h.set('mt_b' + i);
         G.sound.play('mission');
         h.around(['cabra', 'aguia', 'troll'][i], G.state.x, G.state.y, 3, 'farol_' + i);
-        if (count('mt_b', 3) === 3) { h.set('key_roc'); h.pay(2000, 4000); h.say('O pico se abre', ['Os três faróis brilham. O portal vermelho do Pico do Trovão apareceu. O Roc está esperando.']); }
+        if (count('mt_b', 3) === 3) { h.set('key_roc'); h.pay(2000, 4000); h.say('O pico se abre', ['Os três faróis brilham. A entrada do Pico do Trovão apareceu. O Roc está esperando.']); }
         else h.toast('Farol ' + count('mt_b', 3) + ' de 3 aceso. Defenda-se!');
       } }));
     });
@@ -2127,7 +2132,7 @@ background:radial-gradient(circle,#3a2180 0,#160b38 45%,#07030f 100%);animation:
   G.bus.on('map', function (id) {
     if (!G.state || G.state.flags.mt_aviso || !F('boss_yeti') || (id !== 'neve' && id !== 'vila')) return;
     G.state.flags.mt_aviso = true;
-    setTimeout(function () { G.mission.helpers.toast('Nova trilha: Montanha do Trovão. O portal fica nos Picos Gelados.'); }, 900);
+    setTimeout(function () { G.mission.helpers.toast('Nova trilha: Montanha do Trovão. A escalada começa nos Picos Gelados.'); }, 900);
   });
 
   G.mountain = {
@@ -2136,6 +2141,133 @@ background:radial-gradient(circle,#3a2180 0,#160b38 45%,#07030f 100%);animation:
     boss: { n: 0, side: true, title: 'Roc, o Pássaro do Trovão', pre: [['Narrador', 'No alto do pico, o céu escurece. Asas enormes apagam as nuvens, e um raio cai ao lado do ninho.'], ['boss', 'KRIIIAAA! Esta montanha é o que me resta. Ninguém sobe!'], ['hero', 'Eu não quero a sua montanha. Quero que o trovão pare de machucar as pessoas.']] },
     end: [['narr', 'O trovão se cala. O Roc pousa, sem raiva nenhuma nos olhos.'], ['boss', 'O sol sumiu e eu fiquei com medo. Obrigado por me lembrar quem eu sou.'], ['alpinista', 'A montanha está aberta de novo! Você tem um lugar na nossa equipe.']]
   };
+})();
+
+</script>
+<script>
+/* travel.js: os lugares são ligados por caminhos de verdade (trilha, gruta, barco, balão...)
+   e alguns pedem um equipamento, montado com peças espalhadas pelo mundo. */
+(function () {
+  'use strict';
+  var G = window.G, M = G.data.maps;
+  /* par de áreas -> tipo de caminho */
+  var KINDS = {
+    'floresta|vila': 'trilha', 'campos|vila': 'trilha', 'praia|vila': 'trilha', 'floresta|pantano': 'passarela', 'caverna|floresta': 'gruta',
+    'caverna|vulcao': 'gruta', 'caverna|neve': 'escada', 'montanha|neve': 'corda', 'castelo|vulcao': 'ponte', 'castelo|torre': 'porta',
+    'ilha|praia': 'barco', 'deserto|ilha': 'barco', 'cristalia|deserto': 'camelo', 'ceu|cristalia': 'balao', 'abismo|ceu': 'fenda'
+  };
+  var NAMES = { trilha: 'Trilha', passarela: 'Passarela', gruta: 'Gruta', escada: 'Escadaria', corda: 'Escalada', ponte: 'Ponte', porta: 'Portão', barco: 'Barco', camelo: 'Caravana', balao: 'Balão', fenda: 'Descida' };
+  /* destino: de onde se parte, equipamento e onde está cada peça [nome, mapa, x, y] */
+  function e(from, name, emoji, parts) { return { from: from, name: name, emoji: emoji, parts: parts }; }
+  var EQUIP = {
+    pantano: e('floresta', 'Botas de Borracha', '🥾', [['Bota esquerda', 'floresta', 12, 8], ['Bota direita', 'floresta', 38, 27]]),
+    caverna: e('floresta', 'Lanterna', '🏮', [['Pote de vidro', 'floresta', 10, 26], ['Pavio', 'floresta', 40, 8], ['Óleo de vaga-lume', 'floresta', 26, 6]]),
+    neve: e('caverna', 'Casaco de Frio', '🧥', [['Novelo de lã', 'campos', 9, 9], ['Novelo de lã', 'campos', 40, 8], ['Novelo de lã', 'campos', 30, 29]]),
+    montanha: e('neve', 'Corda de Escalada', '🪢', [['Rolo de corda', 'neve', 9, 9], ['Rolo de corda', 'neve', 42, 9], ['Gancho de ferro', 'caverna', 40, 27]]),
+    vulcao: e('caverna', 'Manto Antifogo', '🧣', [['Couro grosso', 'caverna', 10, 8], ['Couro grosso', 'caverna', 42, 9], ['Fivela de ferro', 'caverna', 14, 28]]),
+    castelo: e('vulcao', 'Manivela da Ponte', '⚙️', [['Cabo da manivela', 'vulcao', 9, 9], ['Engrenagem', 'vulcao', 38, 27]]),
+    torre: e('castelo', 'Chave da Torre', '🗝️', [['Metade da chave', 'castelo', 10, 8], ['Metade da chave', 'castelo', 40, 27]]),
+    ilha: e('praia', 'Equipamento de Mergulho', '🤿', [['Máscara de mergulho', 'praia', 8, 9], ['Cilindro de ar', 'praia', 42, 9], ['Nadadeiras', 'praia', 26, 27]]),
+    deserto: e('ilha', 'Cantil e Turbante', '🧴', [['Coco-cantil', 'ilha', 10, 9], ['Pano do turbante', 'ilha', 40, 27]]),
+    cristalia: e('deserto', 'Óculos de Cristal', '🕶️', [['Lente esquerda', 'deserto', 12, 27], ['Lente direita', 'deserto', 40, 27], ['Armação', 'deserto', 26, 6]]),
+    ceu: e('cristalia', 'Balão', '🎈', [['Cesto trançado', 'cristalia', 9, 9], ['Pano do balão', 'cristalia', 42, 9], ['Chama de cristal', 'cristalia', 26, 29]]),
+    abismo: e('ceu', 'Asas de Pena', '🪶', [['Pena dourada', 'ceu', 9, 9], ['Pena dourada', 'ceu', 42, 9], ['Pena dourada', 'ceu', 26, 29]])
+  };
+  Object.keys(M).forEach(function (from) {
+    (M[from].portals || []).forEach(function (p) {
+      p.kind = p.lair || M[from].lair ? (from === 'evento' || p.to === 'evento' ? 'porta' : 'gruta') : KINDS[[from, p.to].sort().join('|')] || 'trilha';
+      if (EQUIP[p.to] && EQUIP[p.to].from === from) p.need = p.to;
+    });
+  });
+
+  /* clareira em volta de cada passagem, para o cenário dela aparecer */
+  Object.keys(M).forEach(function (id) {
+    var m = M[id];
+    if (id === 'arena' || m.lair || !(m.portals || []).length) return;
+    var g = m.tiles.map(function (r) { return r.split(''); });
+    m.portals.forEach(function (p) {
+      for (var y = p.y - 3; y <= p.y + 3; y++) for (var x = p.x - 3; x <= p.x + 3; x++) {
+        if (x < 1 || y < 1 || x >= m.w - 1 || y >= m.h - 1 || Math.hypot(x - p.x, y - p.y) > 3.3) continue;
+        if (g[y][x] === 'T' || g[y][x] === 'R' || (g[y][x] === '#' && id !== 'vila')) g[y][x] = '.';
+      }
+    });
+    m.tiles = g.map(function (r) { return r.join(''); });
+  });
+
+  /* e em volta de cada peça, para ela não ficar escondida atrás das árvores */
+  Object.keys(EQUIP).forEach(function (to) {
+    EQUIP[to].parts.forEach(function (q) {
+      var m = M[q[1]], g = m.tiles.map(function (r) { return r.split(''); });
+      for (var y = q[3] - 2; y <= q[3] + 3; y++) for (var x = q[2] - 2; x <= q[2] + 2; x++) {
+        if (x < 1 || y < 1 || x >= m.w - 1 || y >= m.h - 1) continue;
+        if (g[y][x] === 'T' || g[y][x] === 'R' || g[y][x] === '#') g[y][x] = '.';
+      }
+      m.tiles = g.map(function (r) { return r.join(''); });
+    });
+  });
+
+  function F(k) { return !!(G.state && G.state.flags[k]); }
+  /* quem já esteve no lugar não precisa juntar nada */
+  function has(to) { var q = EQUIP[to]; return !q || F('eq_' + to) || F('visit_' + to) || q.parts.every(function (_, i) { return F('pc_' + to + '_' + i); }); }
+  function count(to) { return EQUIP[to].parts.filter(function (_, i) { return F('pc_' + to + '_' + i); }).length; }
+  /* as peças só aparecem quando a história já liberou o caminho */
+  function open(to) {
+    var q = EQUIP[to];
+    return (M[q.from].portals || []).some(function (p) { return p.need === to && (!p.requiresFlag || /^key_/.test(p.requiresFlag) || F(p.requiresFlag)); });
+  }
+  function area(id) { return G.data.lore.areas[id].name; }
+  function hint(to) {
+    var q = EQUIP[to], maps = [];
+    q.parts.forEach(function (x, i) { if (!F('pc_' + to + '_' + i) && maps.indexOf(x[1]) < 0) maps.push(x[1]); });
+    return q.name + ' (' + count(to) + '/' + q.parts.length + '): procure em ' + maps.map(area).join(' e ');
+  }
+  function objects(map) {
+    var list = [], h = G.mission.helpers;
+    Object.keys(EQUIP).forEach(function (to) {
+      if (has(to) || !open(to)) return;
+      EQUIP[to].parts.forEach(function (x, i) {
+        if (x[1] !== map || F('pc_' + to + '_' + i)) return;
+        list.push(h.obj(map, x[2], x[3], { type: 'part', label: x[0], use: function () {
+          h.set('pc_' + to + '_' + i);
+          G.sound.play('mission');
+          var q = EQUIP[to];
+          if (count(to) === q.parts.length) {
+            h.set('eq_' + to);
+            h.say(q.emoji + ' ' + q.name, ['Você montou: ' + q.name + '!', 'Agora já dá para ir até ' + area(to) + '.']);
+          } else h.toast(x[0] + '! ' + hint(to));
+          G.save();
+        } }));
+      });
+    });
+    return list;
+  }
+  /* primeiro caminho fechado por falta de equipamento entre dois lugares */
+  function blocking(here, there) {
+    var queue = [[here, null]], seen = {};
+    seen[here] = 1;
+    for (var i = 0; i < queue.length; i++) {
+      var cur = queue[i];
+      if (cur[0] === there) {
+        var to = cur[1];
+        if (!to) return null;
+        var q = EQUIP[to], k = 0;
+        while (F('pc_' + to + '_' + k)) k++;
+        var x = q.parts[k];
+        return { text: 'Junte ' + hint(to), map: x[1], at: G.mission.helpers.obj(x[1], x[2], x[3], {}) };
+      }
+      ((M[cur[0]] || {}).portals || []).forEach(function (p) {
+        if (seen[p.to]) return;
+        seen[p.to] = 1;
+        queue.push([p.to, cur[1] || (p.need && !has(p.need) ? p.need : null)]);
+      });
+    }
+    return null;
+  }
+  function kind(from, to) {
+    var p = ((M[from] || {}).portals || []).filter(function (q) { return q.to === to; })[0];
+    return p ? p.kind : 'trilha';
+  }
+  G.travel = { EQUIP: EQUIP, NAMES: NAMES, has: has, count: count, hint: hint, objects: objects, blocking: blocking, kind: kind };
 })();
 
 </script>
@@ -2161,7 +2293,7 @@ background:radial-gradient(circle,#3a2180 0,#160b38 45%,#07030f 100%);animation:
     talk('anciao', 'vila', 'Fale com o Ancião Teodoro', 'Ele sabe o que aconteceu com o sol.'),
     train(5, 'golem_pedra', function (s) { return s.level < 3 ? 'campos' : 'floresta'; }),
     task('A canção dos cristais', 'Leia a inscrição na Caverna dos Ecos e toque os 4 cristais na ordem certa.', 'key_golem_pedra', 'golem_pedra', 'golem'),
-    boss('golem_pedra', '1º Fragmento: liberte o Golem', 'Vá à Caverna dos Ecos e entre no portal vermelho.'),
+    boss('golem_pedra', '1º Fragmento: liberte o Golem', 'Vá à Caverna dos Ecos e entre no covil, a gruta com tochas.'),
     train(11, 'yeti', function (s) { return s.level < 8 ? 'caverna' : 'pantano'; }),
     task('Resgate na neve', 'Ache a Nina, no sudeste dos picos, e leve-a viva até o centro.', 'key_yeti', 'yeti', 'yeti'),
     boss('yeti', '2º Fragmento: vença o Yeti', 'Nos Picos Gelados, ao norte da caverna.'),
@@ -2178,7 +2310,7 @@ background:radial-gradient(circle,#3a2180 0,#160b38 45%,#07030f 100%);animation:
     task('As pedras da lua', 'No pântano, toque as 5 pedras da menor para a maior.', 'a2_moon', 'nyx', 'lua'),
     train(26, 'nyx', fixed('torre')),
     task('A noite ataca a vila', 'Toque o sino na praça e resista a 4 ondas.', 'key_nyx', 'nyx', 'sino'),
-    boss('nyx', 'Nyx, a Rainha Sem Rosto', 'O portal vermelho está na própria vila.')
+    boss('nyx', 'Nyx, a Rainha Sem Rosto', 'A fenda do covil está na própria vila.')
   ];
   G.chapters.list.forEach(function (c) {
     var b = c.boss[0];
@@ -2186,7 +2318,7 @@ background:radial-gradient(circle,#3a2180 0,#160b38 45%,#07030f 100%);animation:
     STEPS.push({ title: c.chapter + ': fale com ' + c.npc[1], why: 'Entre no portal novo e conheça a nova terra.', done: function (s) { return !!s.flags['talk_' + c.npc[0]] || !!s.flags['boss_' + b]; }, to: function () { return { map: c.id, npc: c.npc[0] }; } });
     STEPS.push(task(c.task.title, c.task.why, 'key_' + b, b, c.id));
     STEPS.push(train(c.level + 10, b, fixed(c.id)));
-    STEPS.push(boss(b, c.boss[1], 'Entre no portal vermelho: ' + c.lairName + '.'));
+    STEPS.push(boss(b, c.boss[1], 'Entre no covil: ' + c.lairName + '.'));
   });
   STEPS.push({ title: 'Lenda: chegue ao nível 100', why: 'Cace campeões, faça caçadas e vença os eventos.', done: function (s) { return s.level >= 100; }, to: function () { return { map: 'abismo', train: true }; } });
   var SOURCE = { herb: 'floresta', crystal: 'caverna', ember: 'vulcao', scale: 'vulcao' };
@@ -2250,10 +2382,16 @@ background:radial-gradient(circle,#3a2180 0,#160b38 45%,#07030f 100%);animation:
     }
     return out;
   }
+  /* se falta equipamento no caminho, o objetivo passa a ser a próxima peça */
+  function now() {
+    var g = goal();
+    var b = G.travel && G.state && g.to && G.travel.blocking(G.state.mapId, g.to.map);
+    return b ? { text: b.text, to: { map: b.map, at: b.at } } : g;
+  }
   function guide() {
     var s = G.state;
     if (!on || !s) return null;
-    var g = goal(), to = g.to;
+    var g = now(), to = g.to;
     if (!to) return null;
     var key = [s.mapId, Math.floor(s.x), Math.floor(s.y), g.text].join();
     if (key === cache.key) return cache.value;
@@ -2304,7 +2442,7 @@ background:radial-gradient(circle,#3a2180 0,#160b38 45%,#07030f 100%);animation:
     if (now === STEPS.length) el('div', 'card gold', goal().text, c);
   }
 
-  G.journey = { text: function () { return goal().text; }, guide: guide, panel: panel, fragments: fragments, steps: STEPS };
+  G.journey = { text: function () { return now().text; }, guide: guide, panel: panel, fragments: fragments, steps: STEPS };
 })();
 
 </script>
@@ -4200,6 +4338,63 @@ background:radial-gradient(circle,#3a2180 0,#160b38 45%,#07030f 100%);animation:
     put(mesh.cyl, trs(z.x, 0.03, z.y, 0, 0, 0, z.r * 2, 0.01, z.r * 2), color(z.color || '#ff2d4a'), { e: 1, a: 0.34 });
     put(mesh.cyl, trs(z.x, 0.04, z.y, 0, 0, 0, z.r * 2 * k, 0.01, z.r * 2 * k), color(z.color || '#ff7a2a'), { e: 1, a: 0.6 });
   }
+  /* o cenário de cada tipo de caminho; o jogador entra pelo meio */
+  function passagem(p, x, z, giro, fechado) {
+    var b = trs(x, 0, z, giro), k = p.kind, i, bal = Math.sin(clock * 2 + x) * 0.05;
+    function B(f, px, py, pz, sx, sy, sz, c, o) { P(b, f, px, py, pz, sx, sy, sz, c, o); }
+    function placa() { B('cyl', 1.45, 0.5, 0.3, 0.12, 1, 0.12, '#6b4426'); B('box', 1.45, 0.95, 0.36, 0.7, 0.32, 0.08, '#c89458'); B('cone', 1.45, 1.25, 0.3, 0.2, 0.2, 0.2, '#7a4a2a'); }
+    function postes(cor, alt) { B('cyl', -1.15, alt / 2, 0, 0.24, alt, 0.24, cor); B('cyl', 1.15, alt / 2, 0, 0.24, alt, 0.24, cor); }
+    function tocha(px) { B('cyl', px, 0.6, 0.45, 0.1, 1.2, 0.1, '#4a3020'); B('cone', px, 1.35, 0.45, 0.22, 0.36 + bal, 0.22, fechado ? '#6a6a80' : '#ffb030', { e: 1 }); }
+    if (k === 'trilha') {
+      postes('#7a4e2c', 1.5); B('box', 0, 1.55, 0, 2.8, 0.18, 0.2, '#8f5e36'); B('box', 0, 1.3, 0.02, 1.1, 0.28, 0.08, '#d8a866');
+      for (i = -1; i <= 1; i += 2) { B('rock', i * 1.45, 0.18, 0.25, 0.45, 0.36, 0.4, '#9c978c'); B('rock', i * 1.35, 0.14, -0.3, 0.3, 0.24, 0.3, '#86b65a'); }
+    } else if (k === 'passarela' || k === 'ponte') {
+      var madeira = k === 'ponte' ? '#6a4a34' : '#8a6a42';
+      for (i = -3; i <= 3; i++) B('box', 0, 0.05, i * 0.34, 1.9, 0.07, 0.28, i % 2 ? madeira : '#9c7a4e');
+      for (i = -1; i <= 1; i++) { B('cyl', -1.05, 0.35, i, 0.14, 0.7, 0.14, '#5a3c24'); B('cyl', 1.05, 0.35, i, 0.14, 0.7, 0.14, '#5a3c24'); }
+      B('box', -1.05, 0.66, 0, 0.07, 0.07, 2.1, k === 'ponte' ? '#8a8f9c' : '#b08a5a'); B('box', 1.05, 0.66, 0, 0.07, 0.07, 2.1, k === 'ponte' ? '#8a8f9c' : '#b08a5a');
+      if (k === 'ponte') { tocha(-1.4); tocha(1.4); } else placa();
+    } else if (k === 'gruta' || k === 'escada') {
+      var pedra = p.lair ? '#5a3a4a' : k === 'escada' ? '#aab4c8' : '#7a7286';
+      for (i = -1; i <= 1; i += 2) { B('rock', i * 1.2, 0.55, -0.15, 1.1, 1.3, 1, pedra); B('rock', i * 1.05, 1.35, -0.2, 0.85, 0.8, 0.8, pedra); }
+      B('rock', 0, 1.85, -0.25, 1.9, 0.75, 0.9, pedra);
+      B('box', 0, 0.75, -0.55, 1.5, 1.5, 0.12, p.lair ? '#2a0a14' : '#14101c', { e: 1 });
+      if (k === 'escada') for (i = 0; i < 3; i++) B('box', 0, 0.06 + i * 0.1, -0.1 - i * 0.22, 1.3, 0.12 + i * 0.2, 0.22, '#cfd8ea');
+      tocha(-1.55); tocha(1.55);
+    } else if (k === 'corda') {
+      B('rock', 0, 1.2, -0.9, 2.6, 2.6, 1.1, '#8b8496'); B('rock', 0, 2.4, -0.95, 1.4, 0.8, 0.8, '#f0f6ff');
+      for (i = -1; i <= 1; i += 2) B('cyl', i * 0.3, 1.1, -0.3, 0.07, 2.1, 0.07, '#d8b060');
+      for (i = 0; i < 6; i++) B('box', 0, 0.3 + i * 0.32, -0.3, 0.66, 0.06, 0.08, '#b0803e');
+      placa();
+    } else if (k === 'porta') {
+      for (i = -1; i <= 1; i += 2) { B('box', i * 1.15, 1, 0, 0.55, 2, 0.6, '#8d879a'); B('box', i * 1.15, 2.12, 0, 0.7, 0.24, 0.75, '#6f697c'); }
+      B('box', 0, 1.9, 0, 1.8, 0.35, 0.5, '#8d879a');
+      if (fechado) { B('box', 0, 0.85, -0.05, 1.7, 1.7, 0.14, '#6a4028'); B('box', 0, 0.85, 0.05, 1.7, 0.12, 0.03, '#3a3a46'); } else B('box', 0, 0.85, -0.2, 1.7, 1.7, 0.08, '#1a1424', { e: 1 });
+      tocha(-1.6); tocha(1.6);
+    } else if (k === 'barco') {
+      B('cyl', 0, 0.015, -1.1, 3.6, 0.04, 2.4, '#35a7d8', { e: 0.35 });
+      for (i = 0; i < 4; i++) B('box', 0, 0.09, 0.45 - i * 0.3, 1, 0.08, 0.26, i % 2 ? '#8a6238' : '#a87c48');
+      B('box', 0, 0.3 + bal, -1.2, 1.7, 0.38, 0.85, '#8a4a2a'); B('box', 0, 0.52 + bal, -1.2, 1.85, 0.1, 0.95, '#d89a56');
+      for (i = -1; i <= 1; i += 2) B('cone', i * 1.15, 0.38 + bal, -1.2, 0.6, 0.6, 0.85, '#8a4a2a', { rz: -i * Math.PI / 2 });
+      B('cyl', 0, 1.25 + bal, -1.2, 0.1, 1.7, 0.1, '#5a3a22'); B('cone', 0.42, 1.45 + bal, -1.2, 0.85, 1.2, 0.08, '#fff4e0'); B('box', 0.14, 2.15 + bal, -1.2, 0.32, 0.18, 0.03, '#e8483a');
+    } else if (k === 'camelo') {
+      var pelo = '#c99256', cz = -0.95;
+      for (i = 0; i < 4; i++) B('box', i < 2 ? -0.42 : 0.42, 0.35, cz + (i % 2 ? 0.18 : -0.18), 0.13, 0.7, 0.13, '#a8743e');
+      B('box', 0, 0.88, cz, 1.2, 0.46, 0.52, pelo); B('ball', -0.2, 1.18, cz, 0.45, 0.42, 0.4, pelo); B('ball', 0.3, 1.16, cz, 0.4, 0.36, 0.38, pelo);
+      B('box', 0.68, 1.22 + bal, cz, 0.18, 0.68, 0.18, pelo, { rz: -0.4 }); B('box', 0.93, 1.55 + bal, cz, 0.38, 0.2, 0.22, pelo);
+      B('box', 0.05, 1.06, cz, 0.5, 0.14, 0.58, '#c0392b'); placa();
+    } else if (k === 'balao') {
+      var sobe = 0.12 + bal * 2, by = -0.9;
+      B('box', 0, 0.35 + sobe, by, 0.8, 0.5, 0.8, '#a8743e'); B('box', 0, 0.62 + sobe, by, 0.9, 0.1, 0.9, '#6b4426');
+      for (i = 0; i < 4; i++) B('cyl', i < 2 ? -0.36 : 0.36, 1.05 + sobe, by + (i % 2 ? 0.36 : -0.36), 0.04, 0.9, 0.04, '#5a4632');
+      B('ball', 0, 2.2 + sobe, by, 1.9, 2, 1.9, '#e8483a'); B('ball', 0, 2.2 + sobe, by, 1.96, 0.55, 1.96, '#ffd23f'); B('cone', 0, 1.35 + sobe, by, 0.8, 0.45, 0.8, '#e8483a', { rx: Math.PI });
+      B('cone', 0, 1 + sobe, by, 0.16, 0.3 + bal, 0.16, '#ffb030', { e: 1 }); placa();
+    } else { /* fenda: a descida para o abismo */
+      B('cyl', 0, 0.02, 0, 2, 0.05, 2, '#0a0414', { e: 1 });
+      for (i = 0; i < 7; i++) B('rock', Math.cos(i * 0.9) * 1.15, 0.25, Math.sin(i * 0.9) * 1.15, 0.45, 0.7, 0.45, '#3a2a50');
+      if (!fechado && Math.random() < 0.15) spark(x + Math.random() - 0.5, 0.1, z + Math.random() - 0.5, '#8a5aff', 1, 0.15, 0.2, 1, 1);
+    }
+  }
   function frustumProps(b, on) {
     P(b, 'rock', 0, 0.2, 0, 0.9, 0.4, 0.9, '#5a5470');
     if (on) [[-0.2, 0.55, 0], [0.18, 0.65, 0.1], [0.05, 0.5, -0.2]].forEach(function (c) { P(b, 'rock', c[0], c[1], c[2], 0.22, 0.6, 0.22, '#59e0ff', { e: 0.9 }); });
@@ -4289,18 +4484,22 @@ background:radial-gradient(circle,#3a2180 0,#160b38 45%,#07030f 100%);animation:
         if (Math.random() < dt * 8) spark(guide.end[0], 0.2, guide.end[1], '#ffe36b', 1, 0.3, 0.22, 1.4, 1.2);
       }
     }
-    /* portais */
+    /* caminhos entre os lugares */
     (map.portals || []).forEach(function (p, i) {
       if (p.secret && !s.flags[p.requiresFlag]) return;
-      var locked = (p.minLevel && s.level < p.minLevel) || (p.requiresFlag && !s.flags[p.requiresFlag]);
-      var c = locked ? '#777788' : p.lair ? '#ff4d6e' : '#a86bff', x = p.x + 0.5, z = p.y + 0.5;
+      var irmao = function (q) { return q && q !== p && q.to === p.to && Math.abs(q.x - p.x) + Math.abs(q.y - p.y) === 1; };
+      if (irmao(map.portals[i - 1])) return;
+      var par = irmao(map.portals[i + 1]) ? map.portals[i + 1] : p;
+      var x = (p.x + par.x) / 2 + 0.5, z = (p.y + par.y) / 2 + 0.5;
       if (Math.abs(x - s.x) > 20 || Math.abs(z - s.y) > 16) return;
-      put(mesh.cyl, trs(x, 0.04, z, 0, 0, 0, 0.95, 0.06, 0.95), color(c), { e: 0.8 });
-      for (var k = 0; k < 3; k++) put(mesh.rock, trs(x + Math.sin(clock * 2 + k * 2.1) * 0.38, 0.4 + k * 0.28, z + Math.cos(clock * 2 + k * 2.1) * 0.38, clock * 3, 0, 0, 0.14, 0.2, 0.14), color(c), { e: 0.9 });
-      if (!locked && Math.random() < dt * 8) spark(x + Math.random() - 0.5, 0.1, z + Math.random() - 0.5, '#c9a0ff', 1, 0.15, 0.2, 1.2, 1);
+      var falta = p.need && G.travel && !G.travel.has(p.need);
+      var locked = (p.minLevel && s.level < p.minLevel) || (p.requiresFlag && !s.flags[p.requiresFlag]) || falta;
+      var giro = par !== p && par.x === p.x ? (p.kind === 'passarela' || p.kind === 'ponte' ? Math.PI / 2 : x > map.w / 2 ? -0.7 : 0.7) : 0;
+      passagem(p, x, z, giro, locked);
       var area = G.data.lore.areas[p.to];
-      if (p.lair && area) label('Chefe: ' + area.name, x, 1.9, z + 0.5, '#ffb3bd', 13);
-      else if (i % 2 === 0 && area) label((locked ? '🔒 ' : '➜ ') + area.name, x, 1.6, z + 0.5, '#e6d4ff', 11);
+      if (!area) return;
+      if (p.lair) label('Chefe: ' + area.name, x, 2.3, z, '#ffb3bd', 13);
+      else label((locked ? '🔒 ' : '') + G.travel.NAMES[p.kind] + ' → ' + area.name, x, p.kind === 'balao' ? 3.3 : 2.2, z, '#fff0c8', 12);
     });
     /* baús do mapa e baús deixados por monstros */
     var TC = [['#9a5a28', '#ffe36b'], ['#2f9a52', '#9dffb0'], ['#2f6ab8', '#7ad7ff'], ['#d99a14', '#fff3a0']];
@@ -4340,6 +4539,7 @@ background:radial-gradient(circle,#3a2180 0,#160b38 45%,#07030f 100%);animation:
         else if (o.type === 'brazier') { P(b, 'cyl', 0, 0.3, 0, 0.2, 0.6, 0.2, '#4a3728'); P(b, 'cyl', 0, 0.66, 0, 0.7, 0.18, 0.7, '#59606e'); if (o.on) { P(b, 'cone', 0, 1.05, 0, 0.5, 0.7 + Math.sin(clock * 11 + x) * 0.12, 0.5, '#ffb300', { e: 1 }); P(b, 'ball', 0, 1, 0, 1.3, 1.3, 1.3, '#ff8a2a', { e: 1, a: 0.18 }); } }
         else if (o.type === 'moon') { var k = 0.3 + o.size * 0.14; P(b, 'ball', 0, k / 2, 0, k, k, k, o.on ? '#e8f6ff' : '#7d86a8', { e: o.on ? 1 : 0.2 }); }
         else if (o.type === 'bell') { P(b, 'cone', 0, 0.9, 0, 0.7, 0.8, 0.7, '#dfe8f5', { e: 0.5 }); P(b, 'ball', 0, 0.45 + bob, 0, 0.18, 0.18, 0.18, '#ffd23f', { e: 1 }); }
+        else if (o.type === 'part') { P(b, 'box', 0, 0.55 + bob, 0, 0.42, 0.34, 0.42, '#c2813e', { ry: clock }); P(b, 'box', 0, 0.55 + bob, 0, 0.44, 0.1, 0.44, '#ffe36b', { e: 1, ry: clock }); P(b, 'ball', 0, 0.55, 0, 1.2, 1.2, 1.2, '#ffe36b', { e: 1, a: 0.16 }); }
         else if (o.type === 'rod') { P(b, 'cyl', 0, 0.7, 0, 0.06, 1.4, 0.06, '#8a5a32', { rz: 0.5 }); P(b, 'ball', -0.55, 0.25 + bob, 0, 0.16, 0.16, 0.16, '#ff5066', { e: 0.6 }); }
         else if (o.type === 'vein') { frustumProps(b, o.on); }
         if (Math.hypot(x - s.x, z - s.y) <= 2.6) label((o.type === 'person' ? '' : '✋ ') + o.label, x, 1.7, z, '#fff3b0', 12);
@@ -5748,10 +5948,14 @@ background:radial-gradient(circle,#3a2180 0,#160b38 45%,#07030f 100%);animation:
       return;
     }
     if (p.requiresFlag && !s.flags[p.requiresFlag]) {
-      if (/^key_/.test(p.requiresFlag)) { toast('O portal está selado. Abra a Jornada no menu para saber como abrir.'); return; }
+      if (/^key_/.test(p.requiresFlag)) { toast('A entrada está selada. Abra a Jornada no menu para saber como abrir.'); return; }
       var boss = String(p.requiresFlag).replace(/^boss_/, '');
       var mon = G.data.monsters && G.data.monsters[boss];
       toast(mon ? 'Caminho bloqueado. Derrote ' + mon.name + ' primeiro.' : 'Caminho bloqueado.');
+      return;
+    }
+    if (p.need && !G.travel.has(p.need)) {
+      toast('🔒 Falta equipamento. ' + G.travel.hint(p.need) + '.');
       return;
     }
     if (changeMap(p.to, p.tx, p.ty)) {
@@ -6082,7 +6286,7 @@ background:radial-gradient(circle,#3a2180 0,#160b38 45%,#07030f 100%);animation:
     praia: 'A Costa das Marés. Foi daqui que o barco de Morvan partiu.',
     floresta: 'A Floresta do Crepúsculo. A leste fica a caverna onde está o primeiro Fragmento.',
     pantano: 'O Pântano Sussurrante. Uma bruxa que disse não a Morvan vive aqui.',
-    caverna: 'A Caverna dos Ecos. Procure o portal vermelho: o primeiro Fragmento está do outro lado.',
+    caverna: 'A Caverna dos Ecos. Procure a entrada com tochas: o primeiro Fragmento está do outro lado.',
     neve: 'Os Picos Gelados. O segundo Fragmento dorme com o Yeti.',
     vulcao: 'O Monte Ignar. O calor aqui é o choro de um dragão acorrentado.',
     castelo: 'O Castelo Sem Manhã. O quarto Fragmento está na coroa do rei.',
@@ -6634,7 +6838,7 @@ background:radial-gradient(circle,#3a2180 0,#160b38 45%,#07030f 100%);animation:
   }
 
   function travel(c) {
-    el('div', 'card', 'Viagem rápida para áreas que você já visitou. No mapa pequeno: roxo é portal, amarelo é baú, azul é personagem.', c);
+    el('div', 'card', 'Viagem rápida para áreas que você já visitou. No mapa pequeno: roxo é caminho, amarelo é baú, azul é personagem.', c);
     var grid = el('div', 'grid', null, c);
     Object.keys(G.data.maps).forEach(function (id) {
       if (id === 'arena' || G.data.maps[id].lair) return;
@@ -6855,14 +7059,17 @@ background:radial-gradient(circle,#3a2180 0,#160b38 45%,#07030f 100%);animation:
     });
   }
 
-  /* cena curta de viagem: o portal gira, mostra o nome do lugar e se abre */
-  function viagem(id) {
+  /* cena curta de viagem: mostra como você vai e para onde */
+  var VIAGEM = { trilha: ['🚶', 'Caminhando para'], passarela: ['🚶', 'Atravessando até'], gruta: ['🔦', 'Entrando em'], escada: ['🧗', 'Subindo para'], corda: ['🧗', 'Escalando até'],
+    ponte: ['🚶', 'Cruzando a ponte para'], porta: ['🚪', 'Entrando em'], barco: ['⛵', 'Navegando para'], camelo: ['🐫', 'Seguindo de caravana para'], balao: ['🎈', 'Voando para'], fenda: ['🪶', 'Descendo para'] };
+  function viagem(id, de) {
     var velha = app.querySelector('.viagem');
     if (velha) velha.remove();
-    var a = G.data.lore.areas[id], v = el('div', 'viagem', null, app);
-    for (var i = 0; i < 4; i++) el('i', null, null, v).style.animationDelay = (i * 0.12) + 's';
-    for (var k = 0; k < 18; k++) { var r = el('b', null, null, v); r.style.transform = 'rotate(' + (k * 20 + Math.random() * 12) + 'deg)'; r.appendChild(document.createElement('u')).style.animationDelay = (Math.random() * 0.5) + 's'; }
-    el('small', null, 'Viajando para', v);
+    var k = G.travel ? G.travel.kind(de, id) : 'trilha', tipo = VIAGEM[k] || VIAGEM.trilha;
+    var a = G.data.lore.areas[id], v = el('div', 'viagem v-' + k, null, app);
+    el('i', null, tipo[0], v);
+    el('s', null, null, v);
+    el('small', null, tipo[1], v);
     el('h2', null, (a && a.name) || 'um novo lugar', v);
     setTimeout(function () { v.remove(); }, 1800);
   }
@@ -6942,7 +7149,7 @@ background:radial-gradient(circle,#3a2180 0,#160b38 45%,#07030f 100%);animation:
     });
     G.bus.on('death', function () { G.sound.play('death'); });
     var mapWas = null;
-    G.bus.on('map', function (id) { if (mapWas && mapWas !== id) { G.sound.play('portal'); viagem(id); } mapWas = id; });
+    G.bus.on('map', function (id) { if (mapWas && mapWas !== id) { G.sound.play('portal'); viagem(id, mapWas); } mapWas = id; });
     G.bus.on('levelup', function (n) {
       G.sound.play('level');
       var b = el('div', 'levelup', 'NÍVEL ' + n + '!', app);
@@ -8452,7 +8659,7 @@ background:radial-gradient(circle,#3a2180 0,#160b38 45%,#07030f 100%);animation:
         if (F('key_golem_pedra')) return toast('O cristal canta baixinho.');
         if (c === sung) {
           sung++; G.sound.play('mission'); G.render.burst(S().x, S().y, SONG[c]);
-          if (sung === 4) { set('key_golem_pedra'); pay(150, 400); say('A canção se completa', ['Os quatro cristais cantam juntos e o selo do covil se desfaz.', 'O portal vermelho agora está aberto. Baruk espera.']); }
+          if (sung === 4) { set('key_golem_pedra'); pay(150, 400); say('A canção se completa', ['Os quatro cristais cantam juntos e o selo do covil se desfaz.', 'A entrada do covil agora está aberta. Baruk espera.']); }
           else toast('Nota ' + sung + ' de 4. Qual vem depois?');
         } else { sung = 0; toast('Nota errada! Os morcegos acordaram.'); around('morcego', S().x, S().y, 3); G.sound.play('hurt'); }
       } });
@@ -8490,7 +8697,7 @@ background:radial-gradient(circle,#3a2180 0,#160b38 45%,#07030f 100%);animation:
     if (run.hp <= 0) { fail('Nina não aguentou o frio e voltou a se esconder. Fale com ela de novo.'); return; }
     if (Math.hypot(run.goal.x + 0.5 - run.x, run.goal.y + 0.5 - run.y) < 1.8) {
       run = null; set('key_yeti'); pay(400, 1500);
-      say('Nina está a salvo', ['Obrigada! Eu vi o ninho do Yeti: ele dorme abraçado a um espelho.', 'Tome o meu mapa. O portal vermelho agora está aberto para você.']);
+      say('Nina está a salvo', ['Obrigada! Eu vi o ninho do Yeti: ele dorme abraçado a um espelho.', 'Tome o meu mapa. A entrada do covil agora está aberta para você.']);
     }
   }
 
@@ -8562,7 +8769,7 @@ background:radial-gradient(circle,#3a2180 0,#160b38 45%,#07030f 100%);animation:
       if (!F('a2_lia')) say('Lia', ['Eu ouvi uma voz dentro do espelho. Morvan só obedecia a ela.', 'É Nyx, a Rainha Sem Rosto. Ela partiu a lua para que a noite volte para sempre.', 'As cinco pedras da lua estão no Pântano Sussurrante. Toque nelas da menor para a maior.'], function () { set('a2_lia'); });
       else if (!F('a2_moon')) say('Lia', ['As pedras da lua estão no pântano. Comece pela menor.']);
       else if (!F('key_nyx')) say('Lia', ['O seu sino está tremendo... As sombras vêm para a vila esta noite!', 'Vá para o centro da praça e toque o sino quando estiver pronto.']);
-      else if (!F('boss_nyx')) say('Lia', ['O portal da Lua Partida abriu aqui na vila. Leve muitas poções.']);
+      else if (!F('boss_nyx')) say('Lia', ['A fenda da Lua Partida abriu aqui na vila. Leve muitas poções.']);
       else say('Lia', ['O sino ainda toca sozinho, às vezes. Do outro lado do mar... alguém está chamando.', 'Capítulo 3 em breve. Enquanto isso, complete seus pets e vença o Colosso nos eventos!']);
     } });
   }
@@ -8585,7 +8792,7 @@ background:radial-gradient(circle,#3a2180 0,#160b38 45%,#07030f 100%);animation:
       var at = bell();
       defend('vila', at, [[['sombra', 5]], [['sombra', 4], ['cavaleiro_sombrio', 3]], [['sombra', 6], ['cavaleiro_sombrio', 3]], [['rei_sombrio', 0], ['sombra', 8]]], function () {
         set('key_nyx'); pay(3000, 8000);
-        say('A vila resistiu', ['Alvorim está de pé. No chão da praça, um portal vermelho se abre.', 'Do outro lado, Nyx espera.']);
+        say('A vila resistiu', ['Alvorim está de pé. No chão da praça, uma fenda se abre.', 'Do outro lado, Nyx espera.']);
       });
     } });
   }
@@ -8701,6 +8908,7 @@ background:radial-gradient(circle,#3a2180 0,#160b38 45%,#07030f 100%);animation:
       if (map === 'pantano' && F('a2_lia') && !F('a2_moon')) list = list.concat(moonStones());
     }
     if (G.mountain) list = list.concat(G.mountain.objects(map));
+    if (G.travel) list = list.concat(G.travel.objects(map));
     return list.concat(chapterObjects(map));
   }
 

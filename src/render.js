@@ -1598,6 +1598,63 @@
     put(mesh.cyl, trs(z.x, 0.03, z.y, 0, 0, 0, z.r * 2, 0.01, z.r * 2), color(z.color || '#ff2d4a'), { e: 1, a: 0.34 });
     put(mesh.cyl, trs(z.x, 0.04, z.y, 0, 0, 0, z.r * 2 * k, 0.01, z.r * 2 * k), color(z.color || '#ff7a2a'), { e: 1, a: 0.6 });
   }
+  /* o cenário de cada tipo de caminho; o jogador entra pelo meio */
+  function passagem(p, x, z, giro, fechado) {
+    var b = trs(x, 0, z, giro), k = p.kind, i, bal = Math.sin(clock * 2 + x) * 0.05;
+    function B(f, px, py, pz, sx, sy, sz, c, o) { P(b, f, px, py, pz, sx, sy, sz, c, o); }
+    function placa() { B('cyl', 1.45, 0.5, 0.3, 0.12, 1, 0.12, '#6b4426'); B('box', 1.45, 0.95, 0.36, 0.7, 0.32, 0.08, '#c89458'); B('cone', 1.45, 1.25, 0.3, 0.2, 0.2, 0.2, '#7a4a2a'); }
+    function postes(cor, alt) { B('cyl', -1.15, alt / 2, 0, 0.24, alt, 0.24, cor); B('cyl', 1.15, alt / 2, 0, 0.24, alt, 0.24, cor); }
+    function tocha(px) { B('cyl', px, 0.6, 0.45, 0.1, 1.2, 0.1, '#4a3020'); B('cone', px, 1.35, 0.45, 0.22, 0.36 + bal, 0.22, fechado ? '#6a6a80' : '#ffb030', { e: 1 }); }
+    if (k === 'trilha') {
+      postes('#7a4e2c', 1.5); B('box', 0, 1.55, 0, 2.8, 0.18, 0.2, '#8f5e36'); B('box', 0, 1.3, 0.02, 1.1, 0.28, 0.08, '#d8a866');
+      for (i = -1; i <= 1; i += 2) { B('rock', i * 1.45, 0.18, 0.25, 0.45, 0.36, 0.4, '#9c978c'); B('rock', i * 1.35, 0.14, -0.3, 0.3, 0.24, 0.3, '#86b65a'); }
+    } else if (k === 'passarela' || k === 'ponte') {
+      var madeira = k === 'ponte' ? '#6a4a34' : '#8a6a42';
+      for (i = -3; i <= 3; i++) B('box', 0, 0.05, i * 0.34, 1.9, 0.07, 0.28, i % 2 ? madeira : '#9c7a4e');
+      for (i = -1; i <= 1; i++) { B('cyl', -1.05, 0.35, i, 0.14, 0.7, 0.14, '#5a3c24'); B('cyl', 1.05, 0.35, i, 0.14, 0.7, 0.14, '#5a3c24'); }
+      B('box', -1.05, 0.66, 0, 0.07, 0.07, 2.1, k === 'ponte' ? '#8a8f9c' : '#b08a5a'); B('box', 1.05, 0.66, 0, 0.07, 0.07, 2.1, k === 'ponte' ? '#8a8f9c' : '#b08a5a');
+      if (k === 'ponte') { tocha(-1.4); tocha(1.4); } else placa();
+    } else if (k === 'gruta' || k === 'escada') {
+      var pedra = p.lair ? '#5a3a4a' : k === 'escada' ? '#aab4c8' : '#7a7286';
+      for (i = -1; i <= 1; i += 2) { B('rock', i * 1.2, 0.55, -0.15, 1.1, 1.3, 1, pedra); B('rock', i * 1.05, 1.35, -0.2, 0.85, 0.8, 0.8, pedra); }
+      B('rock', 0, 1.85, -0.25, 1.9, 0.75, 0.9, pedra);
+      B('box', 0, 0.75, -0.55, 1.5, 1.5, 0.12, p.lair ? '#2a0a14' : '#14101c', { e: 1 });
+      if (k === 'escada') for (i = 0; i < 3; i++) B('box', 0, 0.06 + i * 0.1, -0.1 - i * 0.22, 1.3, 0.12 + i * 0.2, 0.22, '#cfd8ea');
+      tocha(-1.55); tocha(1.55);
+    } else if (k === 'corda') {
+      B('rock', 0, 1.2, -0.9, 2.6, 2.6, 1.1, '#8b8496'); B('rock', 0, 2.4, -0.95, 1.4, 0.8, 0.8, '#f0f6ff');
+      for (i = -1; i <= 1; i += 2) B('cyl', i * 0.3, 1.1, -0.3, 0.07, 2.1, 0.07, '#d8b060');
+      for (i = 0; i < 6; i++) B('box', 0, 0.3 + i * 0.32, -0.3, 0.66, 0.06, 0.08, '#b0803e');
+      placa();
+    } else if (k === 'porta') {
+      for (i = -1; i <= 1; i += 2) { B('box', i * 1.15, 1, 0, 0.55, 2, 0.6, '#8d879a'); B('box', i * 1.15, 2.12, 0, 0.7, 0.24, 0.75, '#6f697c'); }
+      B('box', 0, 1.9, 0, 1.8, 0.35, 0.5, '#8d879a');
+      if (fechado) { B('box', 0, 0.85, -0.05, 1.7, 1.7, 0.14, '#6a4028'); B('box', 0, 0.85, 0.05, 1.7, 0.12, 0.03, '#3a3a46'); } else B('box', 0, 0.85, -0.2, 1.7, 1.7, 0.08, '#1a1424', { e: 1 });
+      tocha(-1.6); tocha(1.6);
+    } else if (k === 'barco') {
+      B('cyl', 0, 0.015, -1.1, 3.6, 0.04, 2.4, '#35a7d8', { e: 0.35 });
+      for (i = 0; i < 4; i++) B('box', 0, 0.09, 0.45 - i * 0.3, 1, 0.08, 0.26, i % 2 ? '#8a6238' : '#a87c48');
+      B('box', 0, 0.3 + bal, -1.2, 1.7, 0.38, 0.85, '#8a4a2a'); B('box', 0, 0.52 + bal, -1.2, 1.85, 0.1, 0.95, '#d89a56');
+      for (i = -1; i <= 1; i += 2) B('cone', i * 1.15, 0.38 + bal, -1.2, 0.6, 0.6, 0.85, '#8a4a2a', { rz: -i * Math.PI / 2 });
+      B('cyl', 0, 1.25 + bal, -1.2, 0.1, 1.7, 0.1, '#5a3a22'); B('cone', 0.42, 1.45 + bal, -1.2, 0.85, 1.2, 0.08, '#fff4e0'); B('box', 0.14, 2.15 + bal, -1.2, 0.32, 0.18, 0.03, '#e8483a');
+    } else if (k === 'camelo') {
+      var pelo = '#c99256', cz = -0.95;
+      for (i = 0; i < 4; i++) B('box', i < 2 ? -0.42 : 0.42, 0.35, cz + (i % 2 ? 0.18 : -0.18), 0.13, 0.7, 0.13, '#a8743e');
+      B('box', 0, 0.88, cz, 1.2, 0.46, 0.52, pelo); B('ball', -0.2, 1.18, cz, 0.45, 0.42, 0.4, pelo); B('ball', 0.3, 1.16, cz, 0.4, 0.36, 0.38, pelo);
+      B('box', 0.68, 1.22 + bal, cz, 0.18, 0.68, 0.18, pelo, { rz: -0.4 }); B('box', 0.93, 1.55 + bal, cz, 0.38, 0.2, 0.22, pelo);
+      B('box', 0.05, 1.06, cz, 0.5, 0.14, 0.58, '#c0392b'); placa();
+    } else if (k === 'balao') {
+      var sobe = 0.12 + bal * 2, by = -0.9;
+      B('box', 0, 0.35 + sobe, by, 0.8, 0.5, 0.8, '#a8743e'); B('box', 0, 0.62 + sobe, by, 0.9, 0.1, 0.9, '#6b4426');
+      for (i = 0; i < 4; i++) B('cyl', i < 2 ? -0.36 : 0.36, 1.05 + sobe, by + (i % 2 ? 0.36 : -0.36), 0.04, 0.9, 0.04, '#5a4632');
+      B('ball', 0, 2.2 + sobe, by, 1.9, 2, 1.9, '#e8483a'); B('ball', 0, 2.2 + sobe, by, 1.96, 0.55, 1.96, '#ffd23f'); B('cone', 0, 1.35 + sobe, by, 0.8, 0.45, 0.8, '#e8483a', { rx: Math.PI });
+      B('cone', 0, 1 + sobe, by, 0.16, 0.3 + bal, 0.16, '#ffb030', { e: 1 }); placa();
+    } else { /* fenda: a descida para o abismo */
+      B('cyl', 0, 0.02, 0, 2, 0.05, 2, '#0a0414', { e: 1 });
+      for (i = 0; i < 7; i++) B('rock', Math.cos(i * 0.9) * 1.15, 0.25, Math.sin(i * 0.9) * 1.15, 0.45, 0.7, 0.45, '#3a2a50');
+      if (!fechado && Math.random() < 0.15) spark(x + Math.random() - 0.5, 0.1, z + Math.random() - 0.5, '#8a5aff', 1, 0.15, 0.2, 1, 1);
+    }
+  }
   function frustumProps(b, on) {
     P(b, 'rock', 0, 0.2, 0, 0.9, 0.4, 0.9, '#5a5470');
     if (on) [[-0.2, 0.55, 0], [0.18, 0.65, 0.1], [0.05, 0.5, -0.2]].forEach(function (c) { P(b, 'rock', c[0], c[1], c[2], 0.22, 0.6, 0.22, '#59e0ff', { e: 0.9 }); });
@@ -1687,18 +1744,22 @@
         if (Math.random() < dt * 8) spark(guide.end[0], 0.2, guide.end[1], '#ffe36b', 1, 0.3, 0.22, 1.4, 1.2);
       }
     }
-    /* portais */
+    /* caminhos entre os lugares */
     (map.portals || []).forEach(function (p, i) {
       if (p.secret && !s.flags[p.requiresFlag]) return;
-      var locked = (p.minLevel && s.level < p.minLevel) || (p.requiresFlag && !s.flags[p.requiresFlag]);
-      var c = locked ? '#777788' : p.lair ? '#ff4d6e' : '#a86bff', x = p.x + 0.5, z = p.y + 0.5;
+      var irmao = function (q) { return q && q !== p && q.to === p.to && Math.abs(q.x - p.x) + Math.abs(q.y - p.y) === 1; };
+      if (irmao(map.portals[i - 1])) return;
+      var par = irmao(map.portals[i + 1]) ? map.portals[i + 1] : p;
+      var x = (p.x + par.x) / 2 + 0.5, z = (p.y + par.y) / 2 + 0.5;
       if (Math.abs(x - s.x) > 20 || Math.abs(z - s.y) > 16) return;
-      put(mesh.cyl, trs(x, 0.04, z, 0, 0, 0, 0.95, 0.06, 0.95), color(c), { e: 0.8 });
-      for (var k = 0; k < 3; k++) put(mesh.rock, trs(x + Math.sin(clock * 2 + k * 2.1) * 0.38, 0.4 + k * 0.28, z + Math.cos(clock * 2 + k * 2.1) * 0.38, clock * 3, 0, 0, 0.14, 0.2, 0.14), color(c), { e: 0.9 });
-      if (!locked && Math.random() < dt * 8) spark(x + Math.random() - 0.5, 0.1, z + Math.random() - 0.5, '#c9a0ff', 1, 0.15, 0.2, 1.2, 1);
+      var falta = p.need && G.travel && !G.travel.has(p.need);
+      var locked = (p.minLevel && s.level < p.minLevel) || (p.requiresFlag && !s.flags[p.requiresFlag]) || falta;
+      var giro = par !== p && par.x === p.x ? (p.kind === 'passarela' || p.kind === 'ponte' ? Math.PI / 2 : x > map.w / 2 ? -0.7 : 0.7) : 0;
+      passagem(p, x, z, giro, locked);
       var area = G.data.lore.areas[p.to];
-      if (p.lair && area) label('Chefe: ' + area.name, x, 1.9, z + 0.5, '#ffb3bd', 13);
-      else if (i % 2 === 0 && area) label((locked ? '🔒 ' : '➜ ') + area.name, x, 1.6, z + 0.5, '#e6d4ff', 11);
+      if (!area) return;
+      if (p.lair) label('Chefe: ' + area.name, x, 2.3, z, '#ffb3bd', 13);
+      else label((locked ? '🔒 ' : '') + G.travel.NAMES[p.kind] + ' → ' + area.name, x, p.kind === 'balao' ? 3.3 : 2.2, z, '#fff0c8', 12);
     });
     /* baús do mapa e baús deixados por monstros */
     var TC = [['#9a5a28', '#ffe36b'], ['#2f9a52', '#9dffb0'], ['#2f6ab8', '#7ad7ff'], ['#d99a14', '#fff3a0']];
@@ -1738,6 +1799,7 @@
         else if (o.type === 'brazier') { P(b, 'cyl', 0, 0.3, 0, 0.2, 0.6, 0.2, '#4a3728'); P(b, 'cyl', 0, 0.66, 0, 0.7, 0.18, 0.7, '#59606e'); if (o.on) { P(b, 'cone', 0, 1.05, 0, 0.5, 0.7 + Math.sin(clock * 11 + x) * 0.12, 0.5, '#ffb300', { e: 1 }); P(b, 'ball', 0, 1, 0, 1.3, 1.3, 1.3, '#ff8a2a', { e: 1, a: 0.18 }); } }
         else if (o.type === 'moon') { var k = 0.3 + o.size * 0.14; P(b, 'ball', 0, k / 2, 0, k, k, k, o.on ? '#e8f6ff' : '#7d86a8', { e: o.on ? 1 : 0.2 }); }
         else if (o.type === 'bell') { P(b, 'cone', 0, 0.9, 0, 0.7, 0.8, 0.7, '#dfe8f5', { e: 0.5 }); P(b, 'ball', 0, 0.45 + bob, 0, 0.18, 0.18, 0.18, '#ffd23f', { e: 1 }); }
+        else if (o.type === 'part') { P(b, 'box', 0, 0.55 + bob, 0, 0.42, 0.34, 0.42, '#c2813e', { ry: clock }); P(b, 'box', 0, 0.55 + bob, 0, 0.44, 0.1, 0.44, '#ffe36b', { e: 1, ry: clock }); P(b, 'ball', 0, 0.55, 0, 1.2, 1.2, 1.2, '#ffe36b', { e: 1, a: 0.16 }); }
         else if (o.type === 'rod') { P(b, 'cyl', 0, 0.7, 0, 0.06, 1.4, 0.06, '#8a5a32', { rz: 0.5 }); P(b, 'ball', -0.55, 0.25 + bob, 0, 0.16, 0.16, 0.16, '#ff5066', { e: 0.6 }); }
         else if (o.type === 'vein') { frustumProps(b, o.on); }
         if (Math.hypot(x - s.x, z - s.y) <= 2.6) label((o.type === 'person' ? '' : '✋ ') + o.label, x, 1.7, z, '#fff3b0', 12);

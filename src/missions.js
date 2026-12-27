@@ -71,7 +71,7 @@
         if (F('key_golem_pedra')) return toast('O cristal canta baixinho.');
         if (c === sung) {
           sung++; G.sound.play('mission'); G.render.burst(S().x, S().y, SONG[c]);
-          if (sung === 4) { set('key_golem_pedra'); pay(150, 400); say('A canção se completa', ['Os quatro cristais cantam juntos e o selo do covil se desfaz.', 'O portal vermelho agora está aberto. Baruk espera.']); }
+          if (sung === 4) { set('key_golem_pedra'); pay(150, 400); say('A canção se completa', ['Os quatro cristais cantam juntos e o selo do covil se desfaz.', 'A entrada do covil agora está aberta. Baruk espera.']); }
           else toast('Nota ' + sung + ' de 4. Qual vem depois?');
         } else { sung = 0; toast('Nota errada! Os morcegos acordaram.'); around('morcego', S().x, S().y, 3); G.sound.play('hurt'); }
       } });
@@ -109,7 +109,7 @@
     if (run.hp <= 0) { fail('Nina não aguentou o frio e voltou a se esconder. Fale com ela de novo.'); return; }
     if (Math.hypot(run.goal.x + 0.5 - run.x, run.goal.y + 0.5 - run.y) < 1.8) {
       run = null; set('key_yeti'); pay(400, 1500);
-      say('Nina está a salvo', ['Obrigada! Eu vi o ninho do Yeti: ele dorme abraçado a um espelho.', 'Tome o meu mapa. O portal vermelho agora está aberto para você.']);
+      say('Nina está a salvo', ['Obrigada! Eu vi o ninho do Yeti: ele dorme abraçado a um espelho.', 'Tome o meu mapa. A entrada do covil agora está aberta para você.']);
     }
   }
 
@@ -181,7 +181,7 @@
       if (!F('a2_lia')) say('Lia', ['Eu ouvi uma voz dentro do espelho. Morvan só obedecia a ela.', 'É Nyx, a Rainha Sem Rosto. Ela partiu a lua para que a noite volte para sempre.', 'As cinco pedras da lua estão no Pântano Sussurrante. Toque nelas da menor para a maior.'], function () { set('a2_lia'); });
       else if (!F('a2_moon')) say('Lia', ['As pedras da lua estão no pântano. Comece pela menor.']);
       else if (!F('key_nyx')) say('Lia', ['O seu sino está tremendo... As sombras vêm para a vila esta noite!', 'Vá para o centro da praça e toque o sino quando estiver pronto.']);
-      else if (!F('boss_nyx')) say('Lia', ['O portal da Lua Partida abriu aqui na vila. Leve muitas poções.']);
+      else if (!F('boss_nyx')) say('Lia', ['A fenda da Lua Partida abriu aqui na vila. Leve muitas poções.']);
       else say('Lia', ['O sino ainda toca sozinho, às vezes. Do outro lado do mar... alguém está chamando.', 'Capítulo 3 em breve. Enquanto isso, complete seus pets e vença o Colosso nos eventos!']);
     } });
   }
@@ -204,7 +204,7 @@
       var at = bell();
       defend('vila', at, [[['sombra', 5]], [['sombra', 4], ['cavaleiro_sombrio', 3]], [['sombra', 6], ['cavaleiro_sombrio', 3]], [['rei_sombrio', 0], ['sombra', 8]]], function () {
         set('key_nyx'); pay(3000, 8000);
-        say('A vila resistiu', ['Alvorim está de pé. No chão da praça, um portal vermelho se abre.', 'Do outro lado, Nyx espera.']);
+        say('A vila resistiu', ['Alvorim está de pé. No chão da praça, uma fenda se abre.', 'Do outro lado, Nyx espera.']);
       });
     } });
   }
@@ -320,6 +320,7 @@
       if (map === 'pantano' && F('a2_lia') && !F('a2_moon')) list = list.concat(moonStones());
     }
     if (G.mountain) list = list.concat(G.mountain.objects(map));
+    if (G.travel) list = list.concat(G.travel.objects(map));
     return list.concat(chapterObjects(map));
   }
 

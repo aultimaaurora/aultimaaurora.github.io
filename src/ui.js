@@ -294,7 +294,7 @@
   }
 
   function travel(c) {
-    el('div', 'card', 'Viagem rápida para áreas que você já visitou. No mapa pequeno: roxo é portal, amarelo é baú, azul é personagem.', c);
+    el('div', 'card', 'Viagem rápida para áreas que você já visitou. No mapa pequeno: roxo é caminho, amarelo é baú, azul é personagem.', c);
     var grid = el('div', 'grid', null, c);
     Object.keys(G.data.maps).forEach(function (id) {
       if (id === 'arena' || G.data.maps[id].lair) return;
@@ -515,14 +515,17 @@
     });
   }
 
-  /* cena curta de viagem: o portal gira, mostra o nome do lugar e se abre */
-  function viagem(id) {
+  /* cena curta de viagem: mostra como você vai e para onde */
+  var VIAGEM = { trilha: ['🚶', 'Caminhando para'], passarela: ['🚶', 'Atravessando até'], gruta: ['🔦', 'Entrando em'], escada: ['🧗', 'Subindo para'], corda: ['🧗', 'Escalando até'],
+    ponte: ['🚶', 'Cruzando a ponte para'], porta: ['🚪', 'Entrando em'], barco: ['⛵', 'Navegando para'], camelo: ['🐫', 'Seguindo de caravana para'], balao: ['🎈', 'Voando para'], fenda: ['🪶', 'Descendo para'] };
+  function viagem(id, de) {
     var velha = app.querySelector('.viagem');
     if (velha) velha.remove();
-    var a = G.data.lore.areas[id], v = el('div', 'viagem', null, app);
-    for (var i = 0; i < 4; i++) el('i', null, null, v).style.animationDelay = (i * 0.12) + 's';
-    for (var k = 0; k < 18; k++) { var r = el('b', null, null, v); r.style.transform = 'rotate(' + (k * 20 + Math.random() * 12) + 'deg)'; r.appendChild(document.createElement('u')).style.animationDelay = (Math.random() * 0.5) + 's'; }
-    el('small', null, 'Viajando para', v);
+    var k = G.travel ? G.travel.kind(de, id) : 'trilha', tipo = VIAGEM[k] || VIAGEM.trilha;
+    var a = G.data.lore.areas[id], v = el('div', 'viagem v-' + k, null, app);
+    el('i', null, tipo[0], v);
+    el('s', null, null, v);
+    el('small', null, tipo[1], v);
     el('h2', null, (a && a.name) || 'um novo lugar', v);
     setTimeout(function () { v.remove(); }, 1800);
   }
@@ -602,7 +605,7 @@
     });
     G.bus.on('death', function () { G.sound.play('death'); });
     var mapWas = null;
-    G.bus.on('map', function (id) { if (mapWas && mapWas !== id) { G.sound.play('portal'); viagem(id); } mapWas = id; });
+    G.bus.on('map', function (id) { if (mapWas && mapWas !== id) { G.sound.play('portal'); viagem(id, mapWas); } mapWas = id; });
     G.bus.on('levelup', function (n) {
       G.sound.play('level');
       var b = el('div', 'levelup', 'NÍVEL ' + n + '!', app);

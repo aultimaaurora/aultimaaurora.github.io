@@ -77,10 +77,14 @@
       return;
     }
     if (p.requiresFlag && !s.flags[p.requiresFlag]) {
-      if (/^key_/.test(p.requiresFlag)) { toast('O portal está selado. Abra a Jornada no menu para saber como abrir.'); return; }
+      if (/^key_/.test(p.requiresFlag)) { toast('A entrada está selada. Abra a Jornada no menu para saber como abrir.'); return; }
       var boss = String(p.requiresFlag).replace(/^boss_/, '');
       var mon = G.data.monsters && G.data.monsters[boss];
       toast(mon ? 'Caminho bloqueado. Derrote ' + mon.name + ' primeiro.' : 'Caminho bloqueado.');
+      return;
+    }
+    if (p.need && !G.travel.has(p.need)) {
+      toast('🔒 Falta equipamento. ' + G.travel.hint(p.need) + '.');
       return;
     }
     if (changeMap(p.to, p.tx, p.ty)) {

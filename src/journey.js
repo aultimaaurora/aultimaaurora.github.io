@@ -19,7 +19,7 @@
     talk('anciao', 'vila', 'Fale com o Ancião Teodoro', 'Ele sabe o que aconteceu com o sol.'),
     train(5, 'golem_pedra', function (s) { return s.level < 3 ? 'campos' : 'floresta'; }),
     task('A canção dos cristais', 'Leia a inscrição na Caverna dos Ecos e toque os 4 cristais na ordem certa.', 'key_golem_pedra', 'golem_pedra', 'golem'),
-    boss('golem_pedra', '1º Fragmento: liberte o Golem', 'Vá à Caverna dos Ecos e entre no portal vermelho.'),
+    boss('golem_pedra', '1º Fragmento: liberte o Golem', 'Vá à Caverna dos Ecos e entre no covil, a gruta com tochas.'),
     train(11, 'yeti', function (s) { return s.level < 8 ? 'caverna' : 'pantano'; }),
     task('Resgate na neve', 'Ache a Nina, no sudeste dos picos, e leve-a viva até o centro.', 'key_yeti', 'yeti', 'yeti'),
     boss('yeti', '2º Fragmento: vença o Yeti', 'Nos Picos Gelados, ao norte da caverna.'),
@@ -36,7 +36,7 @@
     task('As pedras da lua', 'No pântano, toque as 5 pedras da menor para a maior.', 'a2_moon', 'nyx', 'lua'),
     train(26, 'nyx', fixed('torre')),
     task('A noite ataca a vila', 'Toque o sino na praça e resista a 4 ondas.', 'key_nyx', 'nyx', 'sino'),
-    boss('nyx', 'Nyx, a Rainha Sem Rosto', 'O portal vermelho está na própria vila.')
+    boss('nyx', 'Nyx, a Rainha Sem Rosto', 'A fenda do covil está na própria vila.')
   ];
   G.chapters.list.forEach(function (c) {
     var b = c.boss[0];
@@ -44,7 +44,7 @@
     STEPS.push({ title: c.chapter + ': fale com ' + c.npc[1], why: 'Entre no portal novo e conheça a nova terra.', done: function (s) { return !!s.flags['talk_' + c.npc[0]] || !!s.flags['boss_' + b]; }, to: function () { return { map: c.id, npc: c.npc[0] }; } });
     STEPS.push(task(c.task.title, c.task.why, 'key_' + b, b, c.id));
     STEPS.push(train(c.level + 10, b, fixed(c.id)));
-    STEPS.push(boss(b, c.boss[1], 'Entre no portal vermelho: ' + c.lairName + '.'));
+    STEPS.push(boss(b, c.boss[1], 'Entre no covil: ' + c.lairName + '.'));
   });
   STEPS.push({ title: 'Lenda: chegue ao nível 100', why: 'Cace campeões, faça caçadas e vença os eventos.', done: function (s) { return s.level >= 100; }, to: function () { return { map: 'abismo', train: true }; } });
   var SOURCE = { herb: 'floresta', crystal: 'caverna', ember: 'vulcao', scale: 'vulcao' };
@@ -108,10 +108,16 @@
     }
     return out;
   }
+  /* se falta equipamento no caminho, o objetivo passa a ser a próxima peça */
+  function now() {
+    var g = goal();
+    var b = G.travel && G.state && g.to && G.travel.blocking(G.state.mapId, g.to.map);
+    return b ? { text: b.text, to: { map: b.map, at: b.at } } : g;
+  }
   function guide() {
     var s = G.state;
     if (!on || !s) return null;
-    var g = goal(), to = g.to;
+    var g = now(), to = g.to;
     if (!to) return null;
     var key = [s.mapId, Math.floor(s.x), Math.floor(s.y), g.text].join();
     if (key === cache.key) return cache.value;
@@ -162,5 +168,5 @@
     if (now === STEPS.length) el('div', 'card gold', goal().text, c);
   }
 
-  G.journey = { text: function () { return goal().text; }, guide: guide, panel: panel, fragments: fragments, steps: STEPS };
+  G.journey = { text: function () { return now().text; }, guide: guide, panel: panel, fragments: fragments, steps: STEPS };
 })();
