@@ -441,7 +441,7 @@ html,body{overflow:hidden}
 .btn:active:not(:disabled),.round:active:not(:disabled){transform:none}
 .faixa{position:absolute;left:0;right:0;top:24%;z-index:17;pointer-events:none;text-align:center;padding:8px 10px;background:linear-gradient(90deg,#0000,#140a2ee6 25%,#140a2ee6 75%,#0000);border-top:0;animation:faixa 2.3s ease-out forwards}
 .faixa b{display:block;font-size:26px;font-weight:900;letter-spacing:3px;color:#ffe36b;text-shadow:0 3px 0 #7a3a10}
-.faixa span{font-size:14px;color:#fff}.faixa.combo b{color:#ff9a4a}.faixa.chefe b{color:#ff6a7a}
+.faixa span{font-size:14px;color:#fff}.faixa.chefe b{color:#ff6a7a}
 @keyframes faixa{0%{opacity:0;transform:scaleX(.3)}12%{opacity:1;transform:scaleX(1.05)}18%{transform:scaleX(1)}80%{opacity:1}100%{opacity:0;transform:translateY(-18px)}}
 .tutorial{position:absolute;z-index:8;left:50%;top:30%;transform:translateX(-50%);width:min(320px,70vw);text-align:center;border:2px solid #ffd97a;background:#1a1140f2;padding:10px}
 .tutorial[hidden]{display:none}.tutorial b{color:#ffe36b;font-size:16px}.tutorial p{margin:5px 0 8px}.tutorial .row{justify-content:center;gap:8px}

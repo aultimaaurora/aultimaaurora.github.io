@@ -1,4 +1,4 @@
-/* rpg.js: tutorial dos primeiros passos, combo, chefe derrotado, descobertas e títulos */
+/* rpg.js: tutorial dos primeiros passos, chefe derrotado, descobertas e títulos */
 (function () {
   'use strict';
   var G = window.G;
@@ -14,21 +14,9 @@
   }
   function premio(ouro) { G.state.gold += ouro; G.bus.emit('stats'); }
 
-  /* combo: derrotas em sequência rendem ouro extra */
-  var seguidas = 0, ultima = 0;
   G.bus.on('kill', function (k) {
-    if (!G.state || k.semPremio) return;
-    var agora = Date.now();
-    seguidas = agora - ultima < 6000 ? seguidas + 1 : 1;
-    ultima = agora;
-    if (k.boss) { G.sound.play('mission'); faixa('CHEFE DERROTADO!', 'Sua lenda cresce', 'chefe'); }
-    else if (seguidas === 3 || seguidas % 5 === 0) {
-      var bonus = Math.min(100, seguidas * 4);
-      premio(bonus);
-      faixa('COMBO x' + seguidas, '+' + bonus + ' de ouro', 'combo');
-    }
+    if (G.state && !k.semPremio && k.boss) { G.sound.play('mission'); faixa('CHEFE DERROTADO!', 'Sua lenda cresce', 'chefe'); }
   });
-  G.bus.on('death', function () { seguidas = 0; });
 
   /* primeira visita a cada região */
   G.bus.on('map', function () {
@@ -79,13 +67,15 @@
 
   /* contratos do dia: três tarefas que mudam à meia-noite */
   function hoje() { var d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
-  var TIPOS = { caca: ['⚔️', 'Caçada', 'Derrote {n} monstros'], combo: ['🔥', 'Sequência', 'Derrote {n} monstros sem parar (menos de 6s entre um e outro)'], chefe: ['👑', 'Desafio', 'Faça {n} ataques com poder ou arma'] };
+  var TIPOS = { caca: ['⚔️', 'Caçada', 'Derrote {n} monstros'], tipos: ['🐾', 'Variedade', 'Derrote {n} tipos diferentes de monstro'], chefe: ['👑', 'Desafio', 'Faça {n} ataques com poder ou arma'] };
   function contratos() {
     var s = G.state;
     if (!s.contratos || s.contratos.dia !== hoje()) {
       var n = new Date().getDate();
-      s.contratos = { dia: hoje(), lista: [{ t: 'caca', n: 15 + (n % 3) * 5, f: 0 }, { t: 'combo', n: 4 + n % 3, f: 0 }, { t: 'chefe', n: 40 + (n % 4) * 10, f: 0 }] };
+      s.contratos = { dia: hoje(), lista: [{ t: 'caca', n: 15 + (n % 3) * 5, f: 0 }, { t: 'tipos', n: 3, f: 0 }, { t: 'chefe', n: 40 + (n % 4) * 10, f: 0 }] };
     }
+    /* contrato de um tipo que não existe mais (salvo antes) vira Variedade */
+    s.contratos.lista.forEach(function (q) { if (!TIPOS[q.t]) { q.t = 'tipos'; q.n = 3; q.f = 0; q.pago = false; } });
     return s.contratos.lista;
   }
   function andar(tipo, valor, maximo) {
@@ -96,7 +86,15 @@
       if (q.f === q.n) { G.sound.play('mission'); faixa('CONTRATO CUMPRIDO', 'Pegue o prêmio no menu, em Contratos', 'regiao'); }
     });
   }
-  G.bus.on('kill', function (k) { if (!k.semPremio) { andar('caca', 1); andar('combo', seguidas, true); } });
+  G.bus.on('kill', function (k) {
+    if (!G.state || k.semPremio) return;
+    andar('caca', 1);
+    contratos().forEach(function (q) {
+      if (q.t !== 'tipos') return;
+      q.vistos = q.vistos || {};
+      if (!q.vistos[k.id]) { q.vistos[k.id] = 1; andar('tipos', 1); }
+    });
+  });
   G.bus.on('cast', function (e) { if (e.x == null) andar('chefe', 1); });
   function painelContratos(c) {
     var s = G.state;
