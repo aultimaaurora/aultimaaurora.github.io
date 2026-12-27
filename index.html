@@ -459,7 +459,7 @@ background:radial-gradient(circle,#3a2180 0,#160b38 45%,#07030f 100%);animation:
 </style>
 <div id="app"></div>
 <script src="firebase-config.js"></script>
-<script>window.APP_VERSION = 'b4060cdb6057';</script>
+<script>window.APP_VERSION = '19f46f860e69';</script>
 <script>if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' });</script>
 <script>
 /* core.js: espaco global G, barramento de eventos, estado e salvamento */
@@ -3954,7 +3954,8 @@ background:radial-gradient(circle,#3a2180 0,#160b38 45%,#07030f 100%);animation:
   G.bus.on('cast', function (e) {
     var s = G.state;
     if (!ok || !s) return;
-    var c = e.color, t = e.type;
+    var c = e.color, t = e.type, amigo = e.x != null, tremor = shake, piscas = flashes.length;
+    if (amigo) s = { x: e.x, y: e.y };
     if (t === 'area') { onda(s.x, s.y, e.range, c); onda(s.x, s.y, e.range * 0.75, '#ffffff', 0.5, 0.1); spark(s.x, 0.3, s.y, c, 50, 4, 0.34, 0.8, 0.8); shake = Math.max(shake, 0.8); }
     else if (t === 'heal') { coluna(s.x, s.y, 1.2, c, 0.9); onda(s.x, s.y, 1.6, c); for (var i = 0; i < 18; i++) spark(s.x + Math.cos(i * 0.7) * 0.6, i * 0.08, s.y + Math.sin(i * 0.7) * 0.6, i % 3 ? c : '#ffffff', 1, 0.1, 0.34, 1.6, 1.1); clarao('#7dff9a', 0.3, 0.5, true); }
     else if (t === 'dash') { onda(s.x, s.y, 1.3, c, 0.35); spark(s.x, 0.5, s.y, c, 30, 2, 0.3, 0.3, 0.5); clarao(c, 0.18, 0.2); }
@@ -3963,6 +3964,7 @@ background:radial-gradient(circle,#3a2180 0,#160b38 45%,#07030f 100%);animation:
     else if (t === 'meteor') { clarao('#ff8a2a', 0.2, 0.5, true); onda(s.x, s.y, 1.2, c, 0.4); }
     else if (t === 'projectile') { spark(s.x, 0.8, s.y, c, 22, 2.4, 0.3, 0.2, 0.4); onda(s.x, s.y, 0.9, c, 0.3); }
     else { coluna(s.x, s.y, 1.5, c, 0.7); onda(s.x, s.y, 2, c); spark(s.x, 0.2, s.y, c, 36, 1.4, 0.34, 2.2, 1); }
+    if (amigo) { shake = tremor; flashes.length = piscas; }
   });
   G.bus.on('boom', function (e) { if (ok) { onda(e.x, e.y, e.r * 1.2, e.color); coluna(e.x, e.y, 1.6, e.color, 0.6); spark(e.x, 0.3, e.y, '#ffb02e', 60, 5, 0.45, 2, 1.1); shake = 2; clarao('#ffd08a', 0.35, 0.3); } });
   G.bus.on('kill', function (e) {
@@ -4249,12 +4251,12 @@ background:radial-gradient(circle,#3a2180 0,#160b38 45%,#07030f 100%);animation:
     if (G.rooms && !stage.actors) G.rooms.others().forEach(function (o) {
       if (Math.abs(o.x - s.x) > 20 || Math.abs(o.y - s.y) > 14) return;
       shadow(o.x, o.y, 0.34);
-      human(trs(o.x, 0, o.y, o.yaw), o.hero, o.w, 0);
+      human(trs(o.x, 0, o.y, o.yaw), o.hero, o.w, o.atk);
       label('👥 ' + o.name, o.x, 1.85, o.y, '#9dffb0');
       o.pets.forEach(function (p, i) {
         var px = o.x - Math.sin(o.yaw + (i - 1) * 0.9), pz = o.y - Math.cos(o.yaw + (i - 1) * 0.9);
         shadow(px, pz, 0.24);
-        drawPet(p.id, p.st, px, 0, pz, o.yaw, 0.8, clock + i, o.w, { move: o.w > 0.3 ? 1 : 0 });
+        drawPet(p.id, p.st, px, 0, pz, o.yaw, 0.8, clock + i, o.w, { move: o.parado > 0.15 ? 0 : 1 });
       });
     });
     /* avisos de ataque e outros heróis do evento */
@@ -4832,6 +4834,7 @@ background:radial-gradient(circle,#3a2180 0,#160b38 45%,#07030f 100%);animation:
       var hit = false;
       if (sp.ranged && td < 5) {
         G.combat.projectiles.push({ x: body.x, y: body.y, vx: tx / td * 8, vy: ty / td * 8, left: 6, dmg: dmg, color: sp.ranged });
+        G.combat.share('p', [Math.round(body.x * 100) / 100, Math.round(body.y * 100) / 100, Math.round(tx / td * 800) / 100, Math.round(ty / td * 800) / 100, 6, sp.ranged]);
         hit = true;
       } else if (!sp.ranged && td <= 1 + target.r) {
         G.render.burst(target.x, target.y, '#ffffff');
@@ -4887,6 +4890,10 @@ background:radial-gradient(circle,#3a2180 0,#160b38 45%,#07030f 100%);animation:
   /* sala privada: follow = os monstros são os do anfitrião; peers = amigos que os monstros também perseguem */
   var net = { follow: false, peers: [], hits: {}, gone: [] };
   function novoId() { return Math.random().toString(36).slice(2, 8); }
+  /* golpes que os amigos da sala precisam ver */
+  var fx = [], seq = 0;
+  function share(k, v) { seq = Math.max(seq + 1, Date.now()); fx.push([seq, k, v]); if (fx.length > 10) fx.shift(); }
+  function dois(n) { return Math.round(n * 100) / 100; }
 
   function emit(ev, p) { if (G.bus) G.bus.emit(ev, p); }
   function toast(msg) { emit('toast', msg); }
@@ -5114,6 +5121,7 @@ background:radial-gradient(circle,#3a2180 0,#160b38 45%,#07030f 100%);animation:
     cooldowns.basic = BASIC_CD;
     var f = facing();
     effects.push({ kind: 'slash', x: s.x, y: s.y, a: Math.atan2(f.y, f.x), t: 0, dur: 0.18 });
+    share('s', [dois(s.x), dois(s.y), dois(Math.atan2(f.y, f.x))]);
     enemies.slice().forEach(function (e) {
       var dx = e.x - s.x, dy = e.y - s.y, d = Math.hypot(dx, dy);
       if (d > BASIC_RANGE + e.r) return;
@@ -5135,7 +5143,7 @@ background:radial-gradient(circle,#3a2180 0,#160b38 45%,#07030f 100%);animation:
     var cost = num(p.mp, 0);
     if (num(s.mp, 0) < cost) { toast('MP insuficiente!'); return false; }
     var color = p.color || '#9cf', range = num(p.range, 3), dmg = num(s.atk, 5) * num(p.power, 1) * might();
-    var f = facing();
+    var f = facing(), tiros = projectiles.length, campos = fields.length;
 
     if (p.type === 'projectile') {
       projectiles.push({ x: s.x, y: s.y, vx: f.x * 9, vy: f.y * 9, left: range, dmg: dmg, color: color, emoji: p.emoji });
@@ -5195,6 +5203,9 @@ background:radial-gradient(circle,#3a2180 0,#160b38 45%,#07030f 100%);animation:
     }
     s.mp -= cost;
     emit('cast', { type: p.type, color: color, range: range });
+    share('c', [p.type, color, range, dois(s.x), dois(s.y)]);
+    projectiles.slice(tiros).forEach(function (q) { share('p', [dois(q.x), dois(q.y), dois(q.vx), dois(q.vy), q.left, q.color]); });
+    fields.slice(campos).forEach(function (q) { share('f', [q.kind, dois(q.x || s.x), dois(q.y || s.y), q.dur, q.r, q.color]); });
     cooldowns[powerId] = num(p.cooldown, 1) * (1 - num(s.cdr, 0));
     emit('stats');
     return true;
@@ -5212,7 +5223,11 @@ background:radial-gradient(circle,#3a2180 0,#160b38 45%,#07030f 100%);animation:
     for (var i = fields.length - 1; i >= 0; i--) {
       var f = fields[i];
       f.t += dt; f.tick -= dt;
-      if (f.kind === 'orbit') { f.x = s.x; f.y = s.y; }
+      if (f.kind === 'orbit') { var dono = f.ghost ? f.dono : s; f.x = dono.x; f.y = dono.y; }
+      if (f.ghost) {
+        if (f.t >= f.dur) { if (f.kind === 'meteor') { emit('boom', { x: f.x, y: f.y, r: f.r, color: f.color }); ring(f.x, f.y, f.r, f.color, 0.6); } fields.splice(i, 1); }
+        continue;
+      }
       if (f.kind === 'vortex') enemies.forEach(function (e) {
         var d = dist(e, f);
         if (!e.boss && d < f.r && d > 0.3) move(e, (f.x - e.x) / d * 3 * dt, (f.y - e.y) / d * 3 * dt, e.r);
@@ -5294,6 +5309,17 @@ background:radial-gradient(circle,#3a2180 0,#160b38 45%,#07030f 100%);animation:
   }
 
   /* ---------- monstros compartilhados na sala ---------- */
+  var TIPOS = ['projectile', 'area', 'heal', 'dash', 'chain', 'freeze', 'shield', 'fury', 'meteor', 'vortex', 'orbit'];
+  function cor(c) { return /^#[0-9a-f]{3,6}$/i.test(c) ? c : '#ffffff'; }
+  /* mostra o golpe de um amigo (só o visual) */
+  function replay(k, v, dono) {
+    if (!Array.isArray(v)) return;
+    var n = function (x, max) { x = Number(x); return isFinite(x) ? Math.max(-max, Math.min(max, x)) : 0; };
+    if (k === 's') { effects.push({ kind: 'slash', x: n(v[0], 999), y: n(v[1], 999), a: n(v[2], 7), t: 0, dur: 0.18, seen: true }); dono.atk = 1; }
+    else if (k === 'c' && TIPOS.indexOf(v[0]) >= 0) { emit('cast', { type: v[0], color: cor(v[1]), range: n(v[2], 8), x: n(v[3], 999), y: n(v[4], 999) }); dono.atk = 1; if (v[0] === 'area' || v[0] === 'freeze') ring(n(v[3], 999), n(v[4], 999), n(v[2], 8), cor(v[1]), 0.5); }
+    else if (k === 'p') projectiles.push({ x: n(v[0], 999), y: n(v[1], 999), vx: n(v[2], 12), vy: n(v[3], 12), left: n(v[4], 12), dmg: 0, color: cor(v[5]), ghost: true });
+    else if (k === 'f' && ['meteor', 'vortex', 'orbit'].indexOf(v[0]) >= 0 && fields.length < 16) fields.push({ kind: v[0], x: n(v[1], 999), y: n(v[2], 999), t: 0, dur: n(v[3], 8), tick: 0, dmg: 0, r: n(v[4], 8), color: cor(v[5]), ghost: true, dono: dono });
+  }
   function snapshot() {
     return enemies.filter(function (e) { return !e.temp && !e.onHit; }).map(function (e) {
       return [e.nid, e.id, Math.round(e.x * 100) / 100, Math.round(e.y * 100) / 100, Math.round(e.hp), Math.round(e.maxHp), e.elite ? 1 : 0];
@@ -5357,7 +5383,7 @@ background:radial-gradient(circle,#3a2180 0,#160b38 45%,#07030f 100%);animation:
         for (var j = 0; j < enemies.length; j++) {
           if (dist(enemies[j], p) <= enemies[j].r + 0.25) { target = enemies[j]; break; }
         }
-        if (target) damageEnemy(target, p.dmg);
+        if (target && !p.ghost) damageEnemy(target, p.dmg);
         if (target || p.left <= 0 || !walkable(p.x, p.y)) {
           done = true;
           ring(p.x, p.y, 0.5, p.color, 0.2);
@@ -5417,6 +5443,7 @@ background:radial-gradient(circle,#3a2180 0,#160b38 45%,#07030f 100%);animation:
   }
 
   G.combat = {
+    fx: fx, share: share, replay: replay,
     net: net, snapshot: snapshot, follow: follow, lead: lead, hit: hit,
     buffs: buffs, fields: fields, sight: clearLine, steer: steer, moveBody: move, spawnCustom: spawnCustom, remove: remove, strike: strike, ring: ring,
     reset: reset, update: update, attack: attack, cast: cast,
@@ -7485,13 +7512,13 @@ background:radial-gradient(circle,#3a2180 0,#160b38 45%,#07030f 100%);animation:
   function send() {
     var s = G.state;
     if (!room || !uid() || !s) return;
-    var C = G.combat, row = { a: G.engine.active() ? 1 : 0 };
+    var C = G.combat, row = { a: G.engine.active() ? 1 : 0, fx: JSON.stringify(C.fx) };
     if (anfitriao === uid()) { row.mobs = JSON.stringify(C.snapshot()); row.gone = JSON.stringify(C.net.gone); }
     else if (anfitriao) row.hits = JSON.stringify(C.net.hits);
     db('rooms/' + room + '/players/' + uid()).set(Object.assign(row, { name: clean(s.name, 20) || 'Herói', level: s.level, map: String(s.mapId).slice(0, 30), x: Math.round(s.x * 100) / 100, y: Math.round(s.y * 100) / 100,
       t: firebase.database.ServerValue.TIMESTAMP, hero: myLook(), pets: JSON.stringify(G.pets.squad()).slice(0, 200) })).catch(function () {});
   }
-  var offset = 0, anfitriao = null, vistos = {}, ultimoEnvio = 0;
+  var offset = 0, anfitriao = null, vistos = {}, ultimoEnvio = 0, ultimoSinal = '';
   function ler(t, vazio) { try { return JSON.parse(t) || vazio; } catch (e) { return vazio; } }
   /* quem está no mesmo lugar divide os monstros: o jogador ativo de menor código comanda */
   function sincronizar() {
@@ -7520,9 +7547,11 @@ background:radial-gradient(circle,#3a2180 0,#160b38 45%,#07030f 100%);animation:
       }
     }
     var agora = Date.now();
-    if (juntos.length && agora - ultimoEnvio > 220) { ultimoEnvio = agora; send(); }
+    /* manda rápido só quando algo mudou, para não gastar a internet à toa */
+    var F = C.net, sinal = [Math.round(s.x * 20), Math.round(s.y * 20), (C.fx[C.fx.length - 1] || [0])[0], JSON.stringify(F.hits), anfitriao === uid() ? JSON.stringify(C.snapshot()) : ''].join('|');
+    if (juntos.length && agora - ultimoEnvio > (sinal !== ultimoSinal ? 95 : 500)) { ultimoEnvio = agora; ultimoSinal = sinal; send(); }
   }
-  setInterval(sincronizar, 110);
+  setInterval(sincronizar, 50);
   function enter(code) {
     leave();
     room = code; players = {}; ghosts = {};
@@ -7534,6 +7563,7 @@ background:radial-gradient(circle,#3a2180 0,#160b38 45%,#07030f 100%);animation:
     ref.on('value', function (s) {
       var v = s.val() || {}, names = Object.keys(players).join();
       players = v;
+      receber();
       if (first || Object.keys(v).join() !== names) { first = false; redraw(); }
     }, function () { fail(); leave(); redraw(); });
     send();
@@ -7544,19 +7574,52 @@ background:radial-gradient(circle,#3a2180 0,#160b38 45%,#07030f 100%);animation:
     room = null; players = {}; ghosts = {};
   }
   function fresh(p) { return p && Date.now() + offset - p.t < 15000; }
-  /* amigos na mesma região, com posição suavizada */
+  /* guarda as últimas posições recebidas de cada amigo e os golpes novos */
+  function receber() {
+    Object.keys(players).forEach(function (k) {
+      var p = players[k];
+      if (k === uid() || !isFinite(p.x) || !isFinite(p.y)) return;
+      var g = ghosts[k] = ghosts[k] || { x: p.x, y: p.y, w: 0, yaw: 0, atk: 0, buf: [], visto: null };
+      if (p.t !== g.t || p.x !== g.rx || p.y !== g.ry) {
+        g.t = p.t; g.rx = p.x; g.ry = p.y;
+        g.buf.push({ x: p.x, y: p.y, at: performance.now() });
+        if (g.buf.length > 8) g.buf.shift();
+      }
+      if (p.fx && p.fx !== g.fx) {
+        g.fx = p.fx;
+        var lista = ler(p.fx, []), primeiro = g.visto == null;
+        if (!Array.isArray(lista)) return;
+        lista.forEach(function (e) {
+          if (!Array.isArray(e) || !(e[0] > (g.visto || 0))) return;
+          g.visto = e[0];
+          if (!primeiro && G.state && p.map === G.state.mapId) G.combat.replay(e[1], e[2], g);
+        });
+        if (primeiro) g.visto = g.visto || 0;
+      }
+    });
+  }
+  /* amigos na mesma região: mostra um pouquinho atrasado e desliza entre as posições, sem engasgos */
   function others() {
     var s = G.state;
     if (!room || !s) return [];
-    var list = [];
+    var list = [], agora = performance.now(), ver = agora - 200;
     Object.keys(players).forEach(function (k) {
-      var p = players[k];
-      if (k === uid() || !fresh(p) || p.map !== s.mapId || !isFinite(p.x) || !isFinite(p.y)) return;
-      var g = ghosts[k] = ghosts[k] || { x: p.x, y: p.y, w: 0, yaw: 0 };
-      var dx = p.x - g.x, dy = p.y - g.y;
-      if (Math.hypot(dx, dy) > 6) { g.x = p.x; g.y = p.y; }
-      else { g.x += dx * 0.09; g.y += dy * 0.09; }
-      if (Math.hypot(dx, dy) > 0.12) { g.yaw = Math.atan2(dx, dy); g.w += 0.2; } else g.w *= 0.8;
+      var p = players[k], g = ghosts[k];
+      if (k === uid() || !g || !fresh(p) || p.map !== s.mapId) return;
+      var b = g.buf, a = b[0], c = b[b.length - 1], x = c.x, y = c.y;
+      for (var i = b.length - 1; i > 0; i--) if (b[i - 1].at <= ver) { a = b[i - 1]; c = b[i]; break; }
+      if (ver <= a.at) { x = a.x; y = a.y; }
+      else if (ver < c.at) { var q = (ver - a.at) / (c.at - a.at); x = a.x + (c.x - a.x) * q; y = a.y + (c.y - a.y) * q; }
+      else { x = c.x; y = c.y; }
+      var passo = Math.min(0.05, (agora - (g.quadro || agora)) / 1000);
+      if (passo > 0) {
+        var dx = x - g.x, dy = y - g.y, d = Math.hypot(dx, dy);
+        if (d > 0.002 && d < 2) { g.w += d * 4.5; var ang = Math.atan2(dx, dy); g.yaw += Math.atan2(Math.sin(ang - g.yaw), Math.cos(ang - g.yaw)) * Math.min(1, passo * 14); g.parado = 0; }
+        else if ((g.parado = (g.parado || 0) + passo) > 0.15) g.w *= 0.75;
+        g.atk = Math.max(0, g.atk - passo * 4);
+        g.x = x; g.y = y; g.quadro = agora;
+      }
+      if (!g.quadro) g.quadro = agora;
       if (g.json !== p.hero) { g.json = p.hero; g.hero = G.event.safeHero(p.hero); }
       if (g.pj !== p.pets) { g.pj = p.pets; g.pets = safePets(p.pets); }
       g.name = clean(p.name, 20);

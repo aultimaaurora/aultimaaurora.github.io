@@ -15,6 +15,10 @@
   /* sala privada: follow = os monstros são os do anfitrião; peers = amigos que os monstros também perseguem */
   var net = { follow: false, peers: [], hits: {}, gone: [] };
   function novoId() { return Math.random().toString(36).slice(2, 8); }
+  /* golpes que os amigos da sala precisam ver */
+  var fx = [], seq = 0;
+  function share(k, v) { seq = Math.max(seq + 1, Date.now()); fx.push([seq, k, v]); if (fx.length > 10) fx.shift(); }
+  function dois(n) { return Math.round(n * 100) / 100; }
 
   function emit(ev, p) { if (G.bus) G.bus.emit(ev, p); }
   function toast(msg) { emit('toast', msg); }
@@ -242,6 +246,7 @@
     cooldowns.basic = BASIC_CD;
     var f = facing();
     effects.push({ kind: 'slash', x: s.x, y: s.y, a: Math.atan2(f.y, f.x), t: 0, dur: 0.18 });
+    share('s', [dois(s.x), dois(s.y), dois(Math.atan2(f.y, f.x))]);
     enemies.slice().forEach(function (e) {
       var dx = e.x - s.x, dy = e.y - s.y, d = Math.hypot(dx, dy);
       if (d > BASIC_RANGE + e.r) return;
@@ -263,7 +268,7 @@
     var cost = num(p.mp, 0);
     if (num(s.mp, 0) < cost) { toast('MP insuficiente!'); return false; }
     var color = p.color || '#9cf', range = num(p.range, 3), dmg = num(s.atk, 5) * num(p.power, 1) * might();
-    var f = facing();
+    var f = facing(), tiros = projectiles.length, campos = fields.length;
 
     if (p.type === 'projectile') {
       projectiles.push({ x: s.x, y: s.y, vx: f.x * 9, vy: f.y * 9, left: range, dmg: dmg, color: color, emoji: p.emoji });
@@ -323,6 +328,9 @@
     }
     s.mp -= cost;
     emit('cast', { type: p.type, color: color, range: range });
+    share('c', [p.type, color, range, dois(s.x), dois(s.y)]);
+    projectiles.slice(tiros).forEach(function (q) { share('p', [dois(q.x), dois(q.y), dois(q.vx), dois(q.vy), q.left, q.color]); });
+    fields.slice(campos).forEach(function (q) { share('f', [q.kind, dois(q.x || s.x), dois(q.y || s.y), q.dur, q.r, q.color]); });
     cooldowns[powerId] = num(p.cooldown, 1) * (1 - num(s.cdr, 0));
     emit('stats');
     return true;
@@ -340,7 +348,11 @@
     for (var i = fields.length - 1; i >= 0; i--) {
       var f = fields[i];
       f.t += dt; f.tick -= dt;
-      if (f.kind === 'orbit') { f.x = s.x; f.y = s.y; }
+      if (f.kind === 'orbit') { var dono = f.ghost ? f.dono : s; f.x = dono.x; f.y = dono.y; }
+      if (f.ghost) {
+        if (f.t >= f.dur) { if (f.kind === 'meteor') { emit('boom', { x: f.x, y: f.y, r: f.r, color: f.color }); ring(f.x, f.y, f.r, f.color, 0.6); } fields.splice(i, 1); }
+        continue;
+      }
       if (f.kind === 'vortex') enemies.forEach(function (e) {
         var d = dist(e, f);
         if (!e.boss && d < f.r && d > 0.3) move(e, (f.x - e.x) / d * 3 * dt, (f.y - e.y) / d * 3 * dt, e.r);
@@ -422,6 +434,17 @@
   }
 
   /* ---------- monstros compartilhados na sala ---------- */
+  var TIPOS = ['projectile', 'area', 'heal', 'dash', 'chain', 'freeze', 'shield', 'fury', 'meteor', 'vortex', 'orbit'];
+  function cor(c) { return /^#[0-9a-f]{3,6}$/i.test(c) ? c : '#ffffff'; }
+  /* mostra o golpe de um amigo (só o visual) */
+  function replay(k, v, dono) {
+    if (!Array.isArray(v)) return;
+    var n = function (x, max) { x = Number(x); return isFinite(x) ? Math.max(-max, Math.min(max, x)) : 0; };
+    if (k === 's') { effects.push({ kind: 'slash', x: n(v[0], 999), y: n(v[1], 999), a: n(v[2], 7), t: 0, dur: 0.18, seen: true }); dono.atk = 1; }
+    else if (k === 'c' && TIPOS.indexOf(v[0]) >= 0) { emit('cast', { type: v[0], color: cor(v[1]), range: n(v[2], 8), x: n(v[3], 999), y: n(v[4], 999) }); dono.atk = 1; if (v[0] === 'area' || v[0] === 'freeze') ring(n(v[3], 999), n(v[4], 999), n(v[2], 8), cor(v[1]), 0.5); }
+    else if (k === 'p') projectiles.push({ x: n(v[0], 999), y: n(v[1], 999), vx: n(v[2], 12), vy: n(v[3], 12), left: n(v[4], 12), dmg: 0, color: cor(v[5]), ghost: true });
+    else if (k === 'f' && ['meteor', 'vortex', 'orbit'].indexOf(v[0]) >= 0 && fields.length < 16) fields.push({ kind: v[0], x: n(v[1], 999), y: n(v[2], 999), t: 0, dur: n(v[3], 8), tick: 0, dmg: 0, r: n(v[4], 8), color: cor(v[5]), ghost: true, dono: dono });
+  }
   function snapshot() {
     return enemies.filter(function (e) { return !e.temp && !e.onHit; }).map(function (e) {
       return [e.nid, e.id, Math.round(e.x * 100) / 100, Math.round(e.y * 100) / 100, Math.round(e.hp), Math.round(e.maxHp), e.elite ? 1 : 0];
@@ -485,7 +508,7 @@
         for (var j = 0; j < enemies.length; j++) {
           if (dist(enemies[j], p) <= enemies[j].r + 0.25) { target = enemies[j]; break; }
         }
-        if (target) damageEnemy(target, p.dmg);
+        if (target && !p.ghost) damageEnemy(target, p.dmg);
         if (target || p.left <= 0 || !walkable(p.x, p.y)) {
           done = true;
           ring(p.x, p.y, 0.5, p.color, 0.2);
@@ -545,6 +568,7 @@
   }
 
   G.combat = {
+    fx: fx, share: share, replay: replay,
     net: net, snapshot: snapshot, follow: follow, lead: lead, hit: hit,
     buffs: buffs, fields: fields, sight: clearLine, steer: steer, moveBody: move, spawnCustom: spawnCustom, remove: remove, strike: strike, ring: ring,
     reset: reset, update: update, attack: attack, cast: cast,

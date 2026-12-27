@@ -1352,7 +1352,8 @@
   G.bus.on('cast', function (e) {
     var s = G.state;
     if (!ok || !s) return;
-    var c = e.color, t = e.type;
+    var c = e.color, t = e.type, amigo = e.x != null, tremor = shake, piscas = flashes.length;
+    if (amigo) s = { x: e.x, y: e.y };
     if (t === 'area') { onda(s.x, s.y, e.range, c); onda(s.x, s.y, e.range * 0.75, '#ffffff', 0.5, 0.1); spark(s.x, 0.3, s.y, c, 50, 4, 0.34, 0.8, 0.8); shake = Math.max(shake, 0.8); }
     else if (t === 'heal') { coluna(s.x, s.y, 1.2, c, 0.9); onda(s.x, s.y, 1.6, c); for (var i = 0; i < 18; i++) spark(s.x + Math.cos(i * 0.7) * 0.6, i * 0.08, s.y + Math.sin(i * 0.7) * 0.6, i % 3 ? c : '#ffffff', 1, 0.1, 0.34, 1.6, 1.1); clarao('#7dff9a', 0.3, 0.5, true); }
     else if (t === 'dash') { onda(s.x, s.y, 1.3, c, 0.35); spark(s.x, 0.5, s.y, c, 30, 2, 0.3, 0.3, 0.5); clarao(c, 0.18, 0.2); }
@@ -1361,6 +1362,7 @@
     else if (t === 'meteor') { clarao('#ff8a2a', 0.2, 0.5, true); onda(s.x, s.y, 1.2, c, 0.4); }
     else if (t === 'projectile') { spark(s.x, 0.8, s.y, c, 22, 2.4, 0.3, 0.2, 0.4); onda(s.x, s.y, 0.9, c, 0.3); }
     else { coluna(s.x, s.y, 1.5, c, 0.7); onda(s.x, s.y, 2, c); spark(s.x, 0.2, s.y, c, 36, 1.4, 0.34, 2.2, 1); }
+    if (amigo) { shake = tremor; flashes.length = piscas; }
   });
   G.bus.on('boom', function (e) { if (ok) { onda(e.x, e.y, e.r * 1.2, e.color); coluna(e.x, e.y, 1.6, e.color, 0.6); spark(e.x, 0.3, e.y, '#ffb02e', 60, 5, 0.45, 2, 1.1); shake = 2; clarao('#ffd08a', 0.35, 0.3); } });
   G.bus.on('kill', function (e) {
@@ -1647,12 +1649,12 @@
     if (G.rooms && !stage.actors) G.rooms.others().forEach(function (o) {
       if (Math.abs(o.x - s.x) > 20 || Math.abs(o.y - s.y) > 14) return;
       shadow(o.x, o.y, 0.34);
-      human(trs(o.x, 0, o.y, o.yaw), o.hero, o.w, 0);
+      human(trs(o.x, 0, o.y, o.yaw), o.hero, o.w, o.atk);
       label('👥 ' + o.name, o.x, 1.85, o.y, '#9dffb0');
       o.pets.forEach(function (p, i) {
         var px = o.x - Math.sin(o.yaw + (i - 1) * 0.9), pz = o.y - Math.cos(o.yaw + (i - 1) * 0.9);
         shadow(px, pz, 0.24);
-        drawPet(p.id, p.st, px, 0, pz, o.yaw, 0.8, clock + i, o.w, { move: o.w > 0.3 ? 1 : 0 });
+        drawPet(p.id, p.st, px, 0, pz, o.yaw, 0.8, clock + i, o.w, { move: o.parado > 0.15 ? 0 : 1 });
       });
     });
     /* avisos de ataque e outros heróis do evento */

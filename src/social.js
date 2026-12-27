@@ -33,13 +33,13 @@
   function send() {
     var s = G.state;
     if (!room || !uid() || !s) return;
-    var C = G.combat, row = { a: G.engine.active() ? 1 : 0 };
+    var C = G.combat, row = { a: G.engine.active() ? 1 : 0, fx: JSON.stringify(C.fx) };
     if (anfitriao === uid()) { row.mobs = JSON.stringify(C.snapshot()); row.gone = JSON.stringify(C.net.gone); }
     else if (anfitriao) row.hits = JSON.stringify(C.net.hits);
     db('rooms/' + room + '/players/' + uid()).set(Object.assign(row, { name: clean(s.name, 20) || 'Herói', level: s.level, map: String(s.mapId).slice(0, 30), x: Math.round(s.x * 100) / 100, y: Math.round(s.y * 100) / 100,
       t: firebase.database.ServerValue.TIMESTAMP, hero: myLook(), pets: JSON.stringify(G.pets.squad()).slice(0, 200) })).catch(function () {});
   }
-  var offset = 0, anfitriao = null, vistos = {}, ultimoEnvio = 0;
+  var offset = 0, anfitriao = null, vistos = {}, ultimoEnvio = 0, ultimoSinal = '';
   function ler(t, vazio) { try { return JSON.parse(t) || vazio; } catch (e) { return vazio; } }
   /* quem está no mesmo lugar divide os monstros: o jogador ativo de menor código comanda */
   function sincronizar() {
@@ -68,9 +68,11 @@
       }
     }
     var agora = Date.now();
-    if (juntos.length && agora - ultimoEnvio > 220) { ultimoEnvio = agora; send(); }
+    /* manda rápido só quando algo mudou, para não gastar a internet à toa */
+    var F = C.net, sinal = [Math.round(s.x * 20), Math.round(s.y * 20), (C.fx[C.fx.length - 1] || [0])[0], JSON.stringify(F.hits), anfitriao === uid() ? JSON.stringify(C.snapshot()) : ''].join('|');
+    if (juntos.length && agora - ultimoEnvio > (sinal !== ultimoSinal ? 95 : 500)) { ultimoEnvio = agora; ultimoSinal = sinal; send(); }
   }
-  setInterval(sincronizar, 110);
+  setInterval(sincronizar, 50);
   function enter(code) {
     leave();
     room = code; players = {}; ghosts = {};
@@ -82,6 +84,7 @@
     ref.on('value', function (s) {
       var v = s.val() || {}, names = Object.keys(players).join();
       players = v;
+      receber();
       if (first || Object.keys(v).join() !== names) { first = false; redraw(); }
     }, function () { fail(); leave(); redraw(); });
     send();
@@ -92,19 +95,52 @@
     room = null; players = {}; ghosts = {};
   }
   function fresh(p) { return p && Date.now() + offset - p.t < 15000; }
-  /* amigos na mesma região, com posição suavizada */
+  /* guarda as últimas posições recebidas de cada amigo e os golpes novos */
+  function receber() {
+    Object.keys(players).forEach(function (k) {
+      var p = players[k];
+      if (k === uid() || !isFinite(p.x) || !isFinite(p.y)) return;
+      var g = ghosts[k] = ghosts[k] || { x: p.x, y: p.y, w: 0, yaw: 0, atk: 0, buf: [], visto: null };
+      if (p.t !== g.t || p.x !== g.rx || p.y !== g.ry) {
+        g.t = p.t; g.rx = p.x; g.ry = p.y;
+        g.buf.push({ x: p.x, y: p.y, at: performance.now() });
+        if (g.buf.length > 8) g.buf.shift();
+      }
+      if (p.fx && p.fx !== g.fx) {
+        g.fx = p.fx;
+        var lista = ler(p.fx, []), primeiro = g.visto == null;
+        if (!Array.isArray(lista)) return;
+        lista.forEach(function (e) {
+          if (!Array.isArray(e) || !(e[0] > (g.visto || 0))) return;
+          g.visto = e[0];
+          if (!primeiro && G.state && p.map === G.state.mapId) G.combat.replay(e[1], e[2], g);
+        });
+        if (primeiro) g.visto = g.visto || 0;
+      }
+    });
+  }
+  /* amigos na mesma região: mostra um pouquinho atrasado e desliza entre as posições, sem engasgos */
   function others() {
     var s = G.state;
     if (!room || !s) return [];
-    var list = [];
+    var list = [], agora = performance.now(), ver = agora - 200;
     Object.keys(players).forEach(function (k) {
-      var p = players[k];
-      if (k === uid() || !fresh(p) || p.map !== s.mapId || !isFinite(p.x) || !isFinite(p.y)) return;
-      var g = ghosts[k] = ghosts[k] || { x: p.x, y: p.y, w: 0, yaw: 0 };
-      var dx = p.x - g.x, dy = p.y - g.y;
-      if (Math.hypot(dx, dy) > 6) { g.x = p.x; g.y = p.y; }
-      else { g.x += dx * 0.09; g.y += dy * 0.09; }
-      if (Math.hypot(dx, dy) > 0.12) { g.yaw = Math.atan2(dx, dy); g.w += 0.2; } else g.w *= 0.8;
+      var p = players[k], g = ghosts[k];
+      if (k === uid() || !g || !fresh(p) || p.map !== s.mapId) return;
+      var b = g.buf, a = b[0], c = b[b.length - 1], x = c.x, y = c.y;
+      for (var i = b.length - 1; i > 0; i--) if (b[i - 1].at <= ver) { a = b[i - 1]; c = b[i]; break; }
+      if (ver <= a.at) { x = a.x; y = a.y; }
+      else if (ver < c.at) { var q = (ver - a.at) / (c.at - a.at); x = a.x + (c.x - a.x) * q; y = a.y + (c.y - a.y) * q; }
+      else { x = c.x; y = c.y; }
+      var passo = Math.min(0.05, (agora - (g.quadro || agora)) / 1000);
+      if (passo > 0) {
+        var dx = x - g.x, dy = y - g.y, d = Math.hypot(dx, dy);
+        if (d > 0.002 && d < 2) { g.w += d * 4.5; var ang = Math.atan2(dx, dy); g.yaw += Math.atan2(Math.sin(ang - g.yaw), Math.cos(ang - g.yaw)) * Math.min(1, passo * 14); g.parado = 0; }
+        else if ((g.parado = (g.parado || 0) + passo) > 0.15) g.w *= 0.75;
+        g.atk = Math.max(0, g.atk - passo * 4);
+        g.x = x; g.y = y; g.quadro = agora;
+      }
+      if (!g.quadro) g.quadro = agora;
       if (g.json !== p.hero) { g.json = p.hero; g.hero = G.event.safeHero(p.hero); }
       if (g.pj !== p.pets) { g.pj = p.pets; g.pets = safePets(p.pets); }
       g.name = clean(p.name, 20);

@@ -241,6 +241,7 @@
       var hit = false;
       if (sp.ranged && td < 5) {
         G.combat.projectiles.push({ x: body.x, y: body.y, vx: tx / td * 8, vy: ty / td * 8, left: 6, dmg: dmg, color: sp.ranged });
+        G.combat.share('p', [Math.round(body.x * 100) / 100, Math.round(body.y * 100) / 100, Math.round(tx / td * 800) / 100, Math.round(ty / td * 800) / 100, 6, sp.ranged]);
         hit = true;
       } else if (!sp.ranged && td <= 1 + target.r) {
         G.render.burst(target.x, target.y, '#ffffff');
