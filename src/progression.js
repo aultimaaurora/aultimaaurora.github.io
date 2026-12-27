@@ -6,10 +6,10 @@
   var P = G.data.progression = {
     maxLevel: 100,
     items: {
-      potion:      { name: 'Poção', emoji: '🧪', desc: 'Recupera 60 de HP.', heal: 60 },
+      potion:      { name: 'Poção', emoji: '🧪', desc: 'Recupera 35% da vida (mínimo 60).', heal: 60, pct: 0.35 },
       ether:       { name: 'Éter', emoji: '🔷', desc: 'Recupera 30 de MP.', mana: 30 },
-      superpotion: { name: 'Superpoção', emoji: '🍷', desc: 'Recupera 200 de HP.', heal: 200 },
-      elixir:      { name: 'Elixir', emoji: '✨', desc: 'Recupera muito HP e MP.', heal: 999, mana: 999 },
+      superpotion: { name: 'Superpoção', emoji: '🍷', desc: 'Recupera 70% da vida (mínimo 200).', heal: 200, pct: 0.7 },
+      elixir:      { name: 'Elixir', emoji: '✨', desc: 'Recupera toda a vida e o MP.', heal: 999, pct: 1, mana: 999 },
       pocao_ouro:  { name: 'Poção da Fortuna', emoji: '🍯', desc: 'Dobra o ouro por 3 minutos.', buff: 'gold' },
       pocao_xp:    { name: 'Poção da Sabedoria', emoji: '📘', desc: 'Dobra o XP por 3 minutos.', buff: 'xp' },
       herb:        { name: 'Erva da Floresta', emoji: '🌿', desc: 'Necessária para certos níveis. Encontrada na floresta.' },
@@ -199,7 +199,7 @@
     if (!it.heal && !it.mana) { toast('Este item é usado automaticamente ao subir de nível.'); return false; }
     var needHp = it.heal && s.hp < s.maxHp, needMp = it.mana && s.mp < s.maxMp;
     if (!needHp && !needMp) { toast('Você não precisa disso agora.'); return false; }
-    if (it.heal) s.hp = Math.min(s.maxHp, s.hp + it.heal);
+    if (it.heal) s.hp = Math.min(s.maxHp, s.hp + Math.max(it.heal, Math.round(s.maxHp * it.pct)));
     if (it.mana) s.mp = Math.min(s.maxMp, s.mp + it.mana);
     removeItem(id, 1);
     toast('Usou ' + it.name + '.');
