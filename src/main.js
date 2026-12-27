@@ -22,6 +22,7 @@
     run('online', 'init');
     run('arena', 'init');
     run('social', 'init');
+    run('rpg', 'init');
     run('ui', 'showTitle');
   }
 

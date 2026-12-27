@@ -453,3 +453,5 @@ html,body{overflow:hidden}
 .layer .card.gear h3{color:var(--r)}.layer .card.gear.on{box-shadow:0 0 14px var(--r),inset 0 0 22px -6px var(--r)}
 .layer .card.ficha{text-align:center;display:flex;flex-wrap:wrap;justify-content:center;align-items:baseline;gap:2px 14px}
 .ficha strong{font-size:20px;color:#ffe36b;text-shadow:0 2px 0 #7a3a10}
+.layer .card.bicho h3{color:#ffe36b}.layer .card.bicho.oculto{opacity:.45}.layer .bicho .estrelas{color:#ffb52e;font-size:18px;letter-spacing:4px;margin:2px 0}
+.layer[data-p="bestiario"]>.body{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;align-content:start}.layer[data-p="bestiario"]>.body>.gold{grid-column:1/-1}

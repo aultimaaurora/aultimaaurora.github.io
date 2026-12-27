@@ -46,6 +46,37 @@
     if (TITULOS[n]) setTimeout(function () { faixa('NOVO TÍTULO', TITULOS[n], 'chefe'); }, 2000);
   });
 
+  /* bestiário: cada monstro derrotado é anotado; marcas de 10, 50 e 200 dão ouro e XP */
+  var MARCAS = [10, 50, 200], ESTRELAS = ['Caçador', 'Perito', 'Mestre'];
+  G.bus.on('kill', function (k) {
+    var s = G.state, d = s && G.data.monsters[k.id];
+    if (!d || k.semPremio) return;
+    if (!s.bestiario) s.bestiario = {};
+    var n = s.bestiario[k.id] = (s.bestiario[k.id] || 0) + 1, i = MARCAS.indexOf(n);
+    if (n === 1 && !k.boss) G.bus.emit('toast', '📖 Novo no Bestiário: ' + d.name);
+    if (i < 0) return;
+    var ouro = [60, 200, 600][i];
+    premio(ouro);
+    G.prog.addXp([30, 120, 400][i]);
+    G.sound.play('mission');
+    setTimeout(function () { faixa(ESTRELAS[i].toUpperCase() + ' DE ' + d.name.toUpperCase(), '+' + ouro + ' de ouro e XP bônus', 'regiao'); }, 500);
+  });
+  G.rpg = { init: function () { G.ui.addPanel('bestiario', '📖 Bestiário', function (c) {
+    var s = G.state, vistos = s.bestiario || {}, todos = Object.keys(G.data.monsters);
+    var achados = todos.filter(function (id) { return vistos[id]; });
+    c.textContent = '';
+    el('div', 'card gold', 'Descobertos: ' + achados.length + ' de ' + todos.length + ' · marcas em 10, 50 e 200 derrotas', c);
+    todos.forEach(function (id) {
+      var d = G.data.monsters[id], n = vistos[id] || 0;
+      var card = el('div', 'card bicho' + (n ? '' : ' oculto'), null, c);
+      el('h3', null, n ? (d.boss ? '👑 ' : '') + d.name : '???', card);
+      if (!n) { el('p', null, 'Ainda não descoberto.', card); return; }
+      var feitas = MARCAS.filter(function (m) { return n >= m; }).length, prox = MARCAS[feitas];
+      el('p', null, '❤️ ' + d.hp + ' · Derrotados: ' + n + (d.boss || !prox ? '' : ' / ' + prox), card);
+      if (!d.boss) el('p', 'estrelas', '★★★'.slice(0, feitas) + '☆☆☆'.slice(0, 3 - feitas), card);
+    });
+  }); } };
+
   /* tutorial: só para quem está começando */
   var PASSOS = [
     ['🕹️ Andar', 'Arraste o círculo da esquerda para se mover.'],
