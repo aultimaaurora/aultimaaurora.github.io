@@ -437,3 +437,5 @@ label.check input{width:20px;height:20px;flex:none}
 .layer.entrada{z-index:30;background:#140d2c!important;align-items:center;overflow-y:auto;padding:10px}
 .entrada form{display:flex;flex-direction:column;gap:7px;width:100%;max-width:360px;text-align:center}
 .entrada h1{margin:4px 0 8px}.entrada p{margin:0;font-size:13px}
+html,body{overflow:hidden}
+.btn:active:not(:disabled),.round:active:not(:disabled){transform:none}

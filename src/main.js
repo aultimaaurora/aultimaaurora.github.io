@@ -36,6 +36,13 @@
     document.addEventListener(ev, function (e) { e.preventDefault(); }, { passive: false });
   });
 
+  // iPhone: depois do teclado (ou de girar a tela) a página fica rolada e o toque cai fora do botão
+  function alinhar() { if (window.scrollX || window.scrollY) window.scrollTo(0, 0); var a = document.getElementById('app'); if (a && a.scrollTop) a.scrollTop = 0; }
+  function depois() { [50, 300, 700].forEach(function (ms) { setTimeout(function () { var f = document.activeElement; if (!f || !/^(INPUT|TEXTAREA)$/.test(f.tagName)) alinhar(); }, ms); }); }
+  ['focusout', 'orientationchange', 'resize', 'pageshow'].forEach(function (ev) { window.addEventListener(ev, depois); });
+  if (window.visualViewport) window.visualViewport.addEventListener('resize', depois);
+  document.addEventListener('pointerdown', function (e) { if (!/^(INPUT|TEXTAREA)$/.test(e.target.tagName)) alinhar(); }, true);
+
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', boot);
   } else {
