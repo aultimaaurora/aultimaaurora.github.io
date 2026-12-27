@@ -141,8 +141,17 @@
       el('h3', null, x[2] + ' ' + n + '/' + MAX_ATTR, mid);
       el('p', null, x[3] + ' por ponto', mid);
       el('i', null, null, el('div', 'prog', null, mid)).style.width = (n / MAX_ATTR * 100) + '%';
-      btn('+1', function () { if (add(x[0])) { G.sound.play('pet'); attrPanel(c); } }, card).disabled = !free() || n >= MAX_ATTR;
+      var botoes = el('div', 'mais', null, card);
+      [1, 5].forEach(function (q) {
+        btn('+' + q, function () { var k = 0; while (k < q && add(x[0])) k++; if (k) { G.sound.play('pet'); attrPanel(c); } }, botoes).disabled = !free() || n >= MAX_ATTR;
+      });
     });
+    /* divide os pontos num equilíbrio bom: ataque e vida primeiro */
+    btn('✨ Distribuir sozinho', function () {
+      var ordem = ['forca', 'vida', 'forca', 'defesa', 'vida', 'forca', 'sorte', 'energia'], i = 0, erros = 0;
+      while (free() && erros < ordem.length) { if (add(ordem[i++ % ordem.length])) erros = 0; else erros++; }
+      G.sound.play('pet'); attrPanel(c);
+    }, top).disabled = !free();
     var r = btn('Redistribuir pontos (' + s.level * 50 + ' 🪙)', function () { if (reset()) attrPanel(c); }, top);
     r.disabled = !spent() || s.gold < s.level * 50;
   }

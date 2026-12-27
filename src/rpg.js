@@ -49,6 +49,33 @@
     G.sound.play('mission');
     setTimeout(function () { faixa(ESTRELAS[i].toUpperCase() + ' DE ' + d.name.toUpperCase(), '+' + ouro + ' de ouro e XP bônus', 'regiao'); }, 500);
   });
+  /* vida baixa: a borda da tela pulsa em vermelho */
+  var perigo = null;
+  setInterval(function () {
+    var s = G.state, on = !!(s && s.hp > 0 && s.hp < s.maxHp * 0.3 && document.querySelector('.hud'));
+    if (on && !perigo) perigo = el('div', 'perigo', null, document.getElementById('app'));
+    else if (!on && perigo) { perigo.remove(); perigo = null; }
+  }, 400);
+
+  /* presente do dia: entrar em dias seguidos aumenta o prêmio (até o 7º) */
+  function presente() {
+    var s = G.state;
+    if (!s || !document.querySelector('.hud') || document.querySelector('.dialog, .cinema, .tutorial, .faixa, .layer') || (G.cut && G.cut.cam())) return;
+    var d = new Date(), dia = hoje();
+    if (s.diario && s.diario.dia === dia) return;
+    d.setDate(d.getDate() - 1);
+    var ontem = d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
+    var seq = s.diario && s.diario.dia === ontem ? Math.min(7, s.diario.seq + 1) : 1, ouro = 40 * seq + 8 * s.level;
+    s.diario = { dia: dia, seq: seq };
+    s.inventory = s.inventory || {};
+    s.inventory.pocao = (s.inventory.pocao || 0) + (seq === 7 ? 3 : 1);
+    premio(ouro);
+    G.sound.play('chest');
+    faixa('PRESENTE DO DIA ' + seq + ' DE 7', '+' + ouro + ' de ouro e ' + (seq === 7 ? '3 poções' : '1 poção'), 'regiao');
+    G.save();
+  }
+  setInterval(presente, 5000);
+
   G.rpg = { init: function () { G.ui.addPanel('contratos', '📜 Contratos', painelContratos); G.ui.addPanel('bestiario', '📖 Bestiário', function (c) {
     var s = G.state, vistos = s.bestiario || {}, todos = Object.keys(G.data.monsters);
     var achados = todos.filter(function (id) { return vistos[id]; });
@@ -57,6 +84,8 @@
     todos.forEach(function (id) {
       var d = G.data.monsters[id], n = vistos[id] || 0;
       var card = el('div', 'card bicho' + (n ? '' : ' oculto'), null, c);
+      var foto = G.render.retrato(id);
+      if (foto) el('img', 'retrato', null, card).src = foto;
       el('h3', null, n ? (d.boss ? '👑 ' : '') + d.name : '???', card);
       if (!n) { el('p', null, 'Ainda não descoberto.', card); return; }
       var feitas = MARCAS.filter(function (m) { return n >= m; }).length, prox = MARCAS[feitas];

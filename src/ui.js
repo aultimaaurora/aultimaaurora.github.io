@@ -459,9 +459,9 @@
 
   function help(c) {
     ['Andar: controle redondo (ou WASD / setas).',
-      'Atacar: ⚔️ (ou espaço). Falar e abrir baús: ✋ (ou E). Poderes: botões (ou 1 a 5).',
+      'Segure ⚔️ (ou espaço) para atacar sem parar. Falar e abrir baús: ✋ (ou E). Poderes: botões (ou 1 a 5).',
       'Alguns níveis pedem itens: veja na Mochila.',
-      'Os portais roxos levam a outras áreas. Os chefes abrem o caminho.',
+      'Siga trilhas e placas para viajar; para ilhas, vá de barco pelo porto. Alguns lugares pedem equipamento.',
       'Siga o objetivo 🎯 no topo: ele sempre diz o próximo passo.',
       'Leve até 3 pets no squad. Monte em Pets.'
     ].forEach(function (t) { el('div', 'card', t, c); });
@@ -621,7 +621,19 @@
     controls = el('div', 'controls', null, app);
     joystick(controls);
     actions = el('div', 'actions', null, controls);
-    action('⚔️', 'Atacar', function () { if (G.combat.attack()) G.sound.play('attack'); }).classList.add('main');
+    var repete = null;
+    function golpe() { if (G.combat.attack()) G.sound.play('attack'); }
+    function parar() { clearInterval(repete); repete = null; }
+    var atk = action('⚔️', 'Atacar', function () {
+      golpe();
+      parar();
+      /* segurando, continua golpeando no ritmo da arma */
+      repete = setInterval(function () { if (hud.isConnected && menu.hidden && !layer && !dialogEl) golpe(); else parar(); }, 110);
+    });
+    atk.classList.add('main');
+    ['pointerup', 'pointercancel', 'pointerleave', 'lostpointercapture'].forEach(function (ev) { atk.addEventListener(ev, parar); });
+    window.addEventListener('pointerup', function (e) { if (e.target === atk) parar(); });
+    window.addEventListener('blur', parar);
     action('✋', 'Usar', function () { G.engine.interact(); });
     action('🧪', 'Poção', function () {
       var inv = G.state.inventory;

@@ -249,7 +249,10 @@
     for (var i = 0; i < 3; i++) {
       var b = s.bounty[i];
       if (!b || !G.data.monsters[b.m]) {
+        var usados = s.bounty.filter(Boolean).map(function (x) { return x.m; });
         var pool = HUNTS.filter(function (h) { return h[0] <= s.level; }).slice(-6);
+        var livres = pool.filter(function (h) { return usados.indexOf(h[1]) < 0; });
+        if (livres.length) pool = livres;
         var m = pool[Math.floor(Math.random() * pool.length)][1];
         b = s.bounty[i] = { m: m, n: 5 + Math.floor(Math.random() * 8), base: s.kills[m] || 0 };
       }

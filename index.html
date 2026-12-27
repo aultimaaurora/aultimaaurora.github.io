@@ -496,10 +496,19 @@ html,body{overflow:hidden}
 #app .layer:not(.title)>header strong{text-shadow:0 2px 0 #5a3a10,0 0 14px #ffb52e66;letter-spacing:.5px}
 #app .card.gear{border-top-width:6px}
 .layer .card.vazio{text-align:center;max-width:420px;margin:16px auto;width:100%}.vazio span{font-size:54px;line-height:1.2;display:block}.vazio span svg{width:64px;height:64px}
+
+/* bestiário com retrato; quem ainda não foi visto é só a silhueta */
+.card.bicho{text-align:center}.bicho .retrato{width:72px;height:72px;display:block;margin:0 auto}
+.card.bicho.oculto{opacity:.75}.bicho.oculto .retrato{filter:brightness(0) opacity(.6)}.bicho.oculto p{display:none}
+.attr .mais{display:flex;gap:6px}
+.perigo{position:absolute;inset:0;pointer-events:none;z-index:1;box-shadow:inset 0 0 60px 18px #e8102a99;animation:pulsar .9s ease-in-out infinite alternate}
+@keyframes pulsar{from{opacity:.35}to{opacity:1}}
+.layer[data-p="bestiario"]>.body{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;align-content:start;max-width:960px}.layer[data-p="bestiario"]>.body>.gold{grid-column:1/-1;margin:0;padding:6px 12px}
+.layer[data-p="bestiario"] .card.bicho{margin:0;padding:5px}.layer[data-p="bestiario"] .bicho .retrato{width:62px;height:62px}.layer[data-p="bestiario"] .bicho h3{margin:0;font-size:13px}.layer[data-p="bestiario"] .bicho p{margin:0;font-size:11px}
 </style>
 <div id="app"></div>
 <script src="firebase-config.js"></script>
-<script>window.APP_VERSION = 'b0ce1ad4b981';</script>
+<script>window.APP_VERSION = '1c24eea4cb4c';</script>
 <script>if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' });</script>
 <script>
 /* core.js: espaco global G, barramento de eventos, estado e salvamento */
@@ -1422,7 +1431,10 @@ html,body{overflow:hidden}
     for (var i = 0; i < 3; i++) {
       var b = s.bounty[i];
       if (!b || !G.data.monsters[b.m]) {
+        var usados = s.bounty.filter(Boolean).map(function (x) { return x.m; });
         var pool = HUNTS.filter(function (h) { return h[0] <= s.level; }).slice(-6);
+        var livres = pool.filter(function (h) { return usados.indexOf(h[1]) < 0; });
+        if (livres.length) pool = livres;
         var m = pool[Math.floor(Math.random() * pool.length)][1];
         b = s.bounty[i] = { m: m, n: 5 + Math.floor(Math.random() * 8), base: s.kills[m] || 0 };
       }
@@ -1596,8 +1608,17 @@ html,body{overflow:hidden}
       el('h3', null, x[2] + ' ' + n + '/' + MAX_ATTR, mid);
       el('p', null, x[3] + ' por ponto', mid);
       el('i', null, null, el('div', 'prog', null, mid)).style.width = (n / MAX_ATTR * 100) + '%';
-      btn('+1', function () { if (add(x[0])) { G.sound.play('pet'); attrPanel(c); } }, card).disabled = !free() || n >= MAX_ATTR;
+      var botoes = el('div', 'mais', null, card);
+      [1, 5].forEach(function (q) {
+        btn('+' + q, function () { var k = 0; while (k < q && add(x[0])) k++; if (k) { G.sound.play('pet'); attrPanel(c); } }, botoes).disabled = !free() || n >= MAX_ATTR;
+      });
     });
+    /* divide os pontos num equilíbrio bom: ataque e vida primeiro */
+    btn('✨ Distribuir sozinho', function () {
+      var ordem = ['forca', 'vida', 'forca', 'defesa', 'vida', 'forca', 'sorte', 'energia'], i = 0, erros = 0;
+      while (free() && erros < ordem.length) { if (add(ordem[i++ % ordem.length])) erros = 0; else erros++; }
+      G.sound.play('pet'); attrPanel(c);
+    }, top).disabled = !free();
     var r = btn('Redistribuir pontos (' + s.level * 50 + ' 🪙)', function () { if (reset()) attrPanel(c); }, top);
     r.disabled = !spent() || s.gold < s.level * 50;
   }
@@ -5176,6 +5197,21 @@ html,body{overflow:hidden}
     clock = keep;
     return (portraits[key] = c.toDataURL());
   }
+  function retrato(id) {
+    var key = 'm_' + id, d = G.data.monsters[id];
+    if (portraits[key] !== undefined) return portraits[key];
+    if (!d || !DRAW[id] || (!ok && !setup()) || cv.width < 64 || cv.height < 64) return '';
+    var side = Math.min(160, cv.width, cv.height), keep = clock;
+    var alto = id === 'colosso' ? 4.4 : /kraken|devorador|rainha|fenix_negra|roc/.test(id) ? 4.1 : id === 'farao' ? 3.4 : d.boss ? 2.8 : 1.45;
+    clock = 1.1;
+    begin(THEME.arena, [alto * 0.42, alto * 0.62, alto * 1.05], [0, alto * 0.36, 0], 0.55, { w: side, h: side });
+    gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    DRAW[id](trs(0, 0, 0, 0.35), 1.1, 0);
+    var c = document.createElement('canvas'); c.width = c.height = side;
+    c.getContext('2d').drawImage(cv, 0, cv.height - side, side, side, 0, 0, side, side);
+    clock = keep;
+    return (portraits[key] = c.toDataURL());
+  }
   /* cena do duelo: estádio, torcida, os dois heróis e os pets; hit = {who, a, k 0..1} */
   var AX = -200;
   function arenaScene(out, sc) {
@@ -5247,7 +5283,7 @@ html,body{overflow:hidden}
     clock = keep;
   }
 
-  G.render = { portrait: portrait, arenaScene: arenaScene, cover: cover, frame: frame, preview: preview, burst: function (x, y, c) { if (ok) spark(x, 0.8, y, c, 40, 2.5, 0.35, 0.8, 1.1); }, ok: function () { return ok || setup(); } };
+  G.render = { retrato: retrato, portrait: portrait, arenaScene: arenaScene, cover: cover, frame: frame, preview: preview, burst: function (x, y, c) { if (ok) spark(x, 0.8, y, c, 40, 2.5, 0.35, 0.8, 1.1); }, ok: function () { return ok || setup(); } };
 })();
 
 </script>
@@ -7357,9 +7393,9 @@ html,body{overflow:hidden}
 
   function help(c) {
     ['Andar: controle redondo (ou WASD / setas).',
-      'Atacar: ⚔️ (ou espaço). Falar e abrir baús: ✋ (ou E). Poderes: botões (ou 1 a 5).',
+      'Segure ⚔️ (ou espaço) para atacar sem parar. Falar e abrir baús: ✋ (ou E). Poderes: botões (ou 1 a 5).',
       'Alguns níveis pedem itens: veja na Mochila.',
-      'Os portais roxos levam a outras áreas. Os chefes abrem o caminho.',
+      'Siga trilhas e placas para viajar; para ilhas, vá de barco pelo porto. Alguns lugares pedem equipamento.',
       'Siga o objetivo 🎯 no topo: ele sempre diz o próximo passo.',
       'Leve até 3 pets no squad. Monte em Pets.'
     ].forEach(function (t) { el('div', 'card', t, c); });
@@ -7519,7 +7555,19 @@ html,body{overflow:hidden}
     controls = el('div', 'controls', null, app);
     joystick(controls);
     actions = el('div', 'actions', null, controls);
-    action('⚔️', 'Atacar', function () { if (G.combat.attack()) G.sound.play('attack'); }).classList.add('main');
+    var repete = null;
+    function golpe() { if (G.combat.attack()) G.sound.play('attack'); }
+    function parar() { clearInterval(repete); repete = null; }
+    var atk = action('⚔️', 'Atacar', function () {
+      golpe();
+      parar();
+      /* segurando, continua golpeando no ritmo da arma */
+      repete = setInterval(function () { if (hud.isConnected && menu.hidden && !layer && !dialogEl) golpe(); else parar(); }, 110);
+    });
+    atk.classList.add('main');
+    ['pointerup', 'pointercancel', 'pointerleave', 'lostpointercapture'].forEach(function (ev) { atk.addEventListener(ev, parar); });
+    window.addEventListener('pointerup', function (e) { if (e.target === atk) parar(); });
+    window.addEventListener('blur', parar);
     action('✋', 'Usar', function () { G.engine.interact(); });
     action('🧪', 'Poção', function () {
       var inv = G.state.inventory;
@@ -10043,6 +10091,33 @@ html,body{overflow:hidden}
     G.sound.play('mission');
     setTimeout(function () { faixa(ESTRELAS[i].toUpperCase() + ' DE ' + d.name.toUpperCase(), '+' + ouro + ' de ouro e XP bônus', 'regiao'); }, 500);
   });
+  /* vida baixa: a borda da tela pulsa em vermelho */
+  var perigo = null;
+  setInterval(function () {
+    var s = G.state, on = !!(s && s.hp > 0 && s.hp < s.maxHp * 0.3 && document.querySelector('.hud'));
+    if (on && !perigo) perigo = el('div', 'perigo', null, document.getElementById('app'));
+    else if (!on && perigo) { perigo.remove(); perigo = null; }
+  }, 400);
+
+  /* presente do dia: entrar em dias seguidos aumenta o prêmio (até o 7º) */
+  function presente() {
+    var s = G.state;
+    if (!s || !document.querySelector('.hud') || document.querySelector('.dialog, .cinema, .tutorial, .faixa, .layer') || (G.cut && G.cut.cam())) return;
+    var d = new Date(), dia = hoje();
+    if (s.diario && s.diario.dia === dia) return;
+    d.setDate(d.getDate() - 1);
+    var ontem = d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
+    var seq = s.diario && s.diario.dia === ontem ? Math.min(7, s.diario.seq + 1) : 1, ouro = 40 * seq + 8 * s.level;
+    s.diario = { dia: dia, seq: seq };
+    s.inventory = s.inventory || {};
+    s.inventory.pocao = (s.inventory.pocao || 0) + (seq === 7 ? 3 : 1);
+    premio(ouro);
+    G.sound.play('chest');
+    faixa('PRESENTE DO DIA ' + seq + ' DE 7', '+' + ouro + ' de ouro e ' + (seq === 7 ? '3 poções' : '1 poção'), 'regiao');
+    G.save();
+  }
+  setInterval(presente, 5000);
+
   G.rpg = { init: function () { G.ui.addPanel('contratos', '📜 Contratos', painelContratos); G.ui.addPanel('bestiario', '📖 Bestiário', function (c) {
     var s = G.state, vistos = s.bestiario || {}, todos = Object.keys(G.data.monsters);
     var achados = todos.filter(function (id) { return vistos[id]; });
@@ -10051,6 +10126,8 @@ html,body{overflow:hidden}
     todos.forEach(function (id) {
       var d = G.data.monsters[id], n = vistos[id] || 0;
       var card = el('div', 'card bicho' + (n ? '' : ' oculto'), null, c);
+      var foto = G.render.retrato(id);
+      if (foto) el('img', 'retrato', null, card).src = foto;
       el('h3', null, n ? (d.boss ? '👑 ' : '') + d.name : '???', card);
       if (!n) { el('p', null, 'Ainda não descoberto.', card); return; }
       var feitas = MARCAS.filter(function (m) { return n >= m; }).length, prox = MARCAS[feitas];

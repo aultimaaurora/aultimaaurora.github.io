@@ -2249,6 +2249,21 @@
     clock = keep;
     return (portraits[key] = c.toDataURL());
   }
+  function retrato(id) {
+    var key = 'm_' + id, d = G.data.monsters[id];
+    if (portraits[key] !== undefined) return portraits[key];
+    if (!d || !DRAW[id] || (!ok && !setup()) || cv.width < 64 || cv.height < 64) return '';
+    var side = Math.min(160, cv.width, cv.height), keep = clock;
+    var alto = id === 'colosso' ? 4.4 : /kraken|devorador|rainha|fenix_negra|roc/.test(id) ? 4.1 : id === 'farao' ? 3.4 : d.boss ? 2.8 : 1.45;
+    clock = 1.1;
+    begin(THEME.arena, [alto * 0.42, alto * 0.62, alto * 1.05], [0, alto * 0.36, 0], 0.55, { w: side, h: side });
+    gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    DRAW[id](trs(0, 0, 0, 0.35), 1.1, 0);
+    var c = document.createElement('canvas'); c.width = c.height = side;
+    c.getContext('2d').drawImage(cv, 0, cv.height - side, side, side, 0, 0, side, side);
+    clock = keep;
+    return (portraits[key] = c.toDataURL());
+  }
   /* cena do duelo: estádio, torcida, os dois heróis e os pets; hit = {who, a, k 0..1} */
   var AX = -200;
   function arenaScene(out, sc) {
@@ -2320,5 +2335,5 @@
     clock = keep;
   }
 
-  G.render = { portrait: portrait, arenaScene: arenaScene, cover: cover, frame: frame, preview: preview, burst: function (x, y, c) { if (ok) spark(x, 0.8, y, c, 40, 2.5, 0.35, 0.8, 1.1); }, ok: function () { return ok || setup(); } };
+  G.render = { retrato: retrato, portrait: portrait, arenaScene: arenaScene, cover: cover, frame: frame, preview: preview, burst: function (x, y, c) { if (ok) spark(x, 0.8, y, c, 40, 2.5, 0.35, 0.8, 1.1); }, ok: function () { return ok || setup(); } };
 })();
