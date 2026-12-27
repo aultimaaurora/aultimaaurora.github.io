@@ -96,6 +96,17 @@
     for (var i = 0; i < n; i++) { var a = borda(i), b = borda(i + 1); tri(o, a, b, topo, i % 2 ? base : ponta); tri(o, b, a, [x, y + alt * 0.22, z], tint(col, 0.6)); }
   }
   function tint2(h, k) { return '#' + rgb(h).map(function (v) { return ('0' + Math.min(255, Math.round(v * 255 * k)).toString(16)).slice(-2); }).join(''); }
+  function ruido(x, y) {
+    var i = Math.floor(x), j = Math.floor(y), u = x - i, v = y - j;
+    u = u * u * (3 - 2 * u); v = v * v * (3 - 2 * v);
+    return (rnd(i, j, 201) * (1 - u) + rnd(i + 1, j, 201) * u) * (1 - v) + (rnd(i, j + 1, 201) * (1 - u) + rnd(i + 1, j + 1, 201) * u) * v;
+  }
+  function mistura(a, b, k) { return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k]; }
+  /* quadrado com uma cor em cada canto (0,1) (1,1) (1,0) (0,0) */
+  function chao(o, x, y, h, cores, w) {
+    var p = [[x, h, y + 1], [x + 1, h, y + 1], [x + 1, h, y], [x, h, y]];
+    [0, 1, 2, 0, 2, 3].forEach(function (i) { o.push(p[i][0], p[i][1], p[i][2], 0, 1, 0, cores[i][0], cores[i][1], cores[i][2], w || 0); });
+  }
   function upload(data) {
     var b = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, b);
@@ -137,6 +148,7 @@
     'if(W>.5){base+=pow(max(0.,sin(P.x*3.+t*2.)*sin(P.z*3.-t*1.5)),6.)*.35;}' +
     'vec3 v=normalize(eye-P);float side=1.-step(.9,n.y);l+=sky*pow(1.-max(dot(n,v),0.),3.)*.55*side;'+
     'vec3 lit=base*l+vec3(pow(max(dot(n,normalize(v+vec3(-.4,.85,.35))),0.),24.))*.14*side;'+
+    'lit*=mix(vec3(.92,.95,1.1),vec3(1.07,1.01,.92),smoothstep(0.,.8,d))*.94;'+
     'float g=dot(lit,vec3(.3,.6,.1));lit=mix(vec3(g),lit,1.06);lit=mix(lit,lit*lit*(3.-2.*lit),.16*step(g,1.));lit=min(lit,.8)+.17*(1.-exp(-max(lit-.8,0.)*3.));'+
     'vec3 c=mix(lit,base,glow);float f=clamp((distance(P,eye)-distance(hero,eye)-5.)/far,0.,.9);' +
     'gl_FragColor=vec4(mix(c,fog,f),alpha);}';
@@ -1040,16 +1052,16 @@
 
   /* ---------- cenário estático ---------- */
   var THEME = {
-    vila: { g: ['#6fbf4f', '#66b449'], path: '#d6ab6c', sky: '#f7a97a', fog: '#d98d86', sun: [0.75, 0.55, 0.38], amb: [0.66, 0.6, 0.72], mote: '#ffe58a' },
-    floresta: { g: ['#3f9a55', '#39904f'], path: '#a98a5a', sky: '#3f6f7a', fog: '#31545f', sun: [0.55, 0.6, 0.45], amb: [0.55, 0.68, 0.74], mote: '#b8ff9a' },
-    caverna: { g: ['#6a6478', '#645e72'], path: '#8a7d70', sky: '#120f1e', fog: '#1a1530', sun: [0.35, 0.35, 0.55], amb: [0.55, 0.55, 0.75], mote: '#7fe9ff' },
-    vulcao: { g: ['#6b4a45', '#63443f'], path: '#9a6a52', sky: '#3a0f12', fog: '#4a1a17', sun: [0.75, 0.42, 0.3], amb: [0.68, 0.52, 0.5], mote: '#ff8a3c' },
-    castelo: { g: ['#66668a', '#5c5c80'], path: '#9a4a66', sky: '#17132f', fog: '#221b44', sun: [0.45, 0.42, 0.7], amb: [0.58, 0.55, 0.8], mote: '#d29bff' },
-    campos: { g: ['#c9c253', '#c0b84a'], path: '#c99a62', sky: '#ffc27a', fog: '#e8a878', sun: [0.75, 0.6, 0.35], amb: [0.68, 0.62, 0.65], mote: '#fff0a0' },
-    praia: { g: ['#e8d596', '#e2cc8a'], path: '#c8a46a', sky: '#6fb8d8', fog: '#8fc4d8', sun: [0.7, 0.62, 0.5], amb: [0.66, 0.68, 0.76], mote: '#ffffff' },
-    pantano: { g: ['#5a7048', '#536842'], path: '#7a6a48', sky: '#4a5a3a', fog: '#4f5f42', sun: [0.45, 0.55, 0.3], amb: [0.58, 0.66, 0.55], mote: '#c8ff5a' },
-    neve: { g: ['#e6eef8', '#dbe5f2'], path: '#aebbd0', sky: '#8fa8d0', fog: '#a8bcdc', sun: [0.45, 0.45, 0.5], amb: [0.62, 0.68, 0.82], mote: '#ffffff' },
-    torre: { g: ['#3a3450', '#342e48'], path: '#2f6a5a', sky: '#05140f', fog: '#0c2a22', sun: [0.3, 0.6, 0.45], amb: [0.5, 0.62, 0.66], mote: '#5affb0' },
+    vila: { g: ['#58a860', '#86c25a'], path: '#e6c184', sky: '#f7b07c', fog: '#c99aa0', sun: [0.78, 0.6, 0.4], amb: [0.6, 0.64, 0.76], mote: '#ffe58a' },
+    floresta: { g: ['#2c8259', '#57a455'], path: '#c89d64', sky: '#4a8088', fog: '#2c5660', sun: [0.72, 0.62, 0.4], amb: [0.52, 0.66, 0.76], mote: '#c8ff9a' },
+    caverna: { g: ['#55506e', '#6d6486'], path: '#a3866a', sky: '#120f1e', fog: '#1a1530', sun: [0.42, 0.38, 0.5], amb: [0.54, 0.56, 0.78], mote: '#7fe9ff' },
+    vulcao: { g: ['#533538', '#73453e'], path: '#8e7b78', sky: '#3a0f12', fog: '#4a1a1c', sun: [0.82, 0.46, 0.3], amb: [0.62, 0.52, 0.6], mote: '#ff8a3c' },
+    castelo: { g: ['#565884', '#706c98'], path: '#a3445e', sky: '#17132f', fog: '#221b44', sun: [0.55, 0.46, 0.62], amb: [0.56, 0.56, 0.82], mote: '#ffd27a' },
+    campos: { g: ['#a9b84e', '#dcc45a'], path: '#c2875a', sky: '#ffc48a', fog: '#e3a67e', sun: [0.8, 0.62, 0.36], amb: [0.64, 0.62, 0.72], mote: '#fff0a0' },
+    praia: { g: ['#ecd49c', '#dcb878'], path: '#c48e5c', sky: '#74c4e0', fog: '#9ccfe0', sun: [0.74, 0.62, 0.44], amb: [0.64, 0.7, 0.82], mote: '#ffffff' },
+    pantano: { g: ['#4a6440', '#72803f'], path: '#8d6c54', sky: '#56684a', fog: '#4a5f50', sun: [0.56, 0.58, 0.32], amb: [0.54, 0.64, 0.64], mote: '#c8ff5a' },
+    neve: { g: ['#f4f8ff', '#cfdff6'], path: '#c2ab98', sky: '#93acd8', fog: '#b6c9e8', sun: [0.56, 0.48, 0.38], amb: [0.6, 0.7, 0.9], mote: '#ffffff' },
+    torre: { g: ['#342f52', '#453a62'], path: '#2f7a66', sky: '#05140f', fog: '#0c2a22', sun: [0.34, 0.62, 0.46], amb: [0.52, 0.58, 0.72], mote: '#5affb0' },
     montanha: G.mountain ? G.mountain.theme : null,
     arena: { g: ['#d6b77c', '#cdae72'], path: '#b9925a', sky: '#1c1a3a', fog: '#2a2550', sun: [0.7, 0.6, 0.5], amb: [0.65, 0.62, 0.75], mote: '#ffe58a' }
   };
@@ -1222,20 +1234,40 @@
       var c = x < 0 || y < 0 || x >= map.w || y >= map.h ? map.tiles[0][0] : map.tiles[y][x];
       return c !== '~' && c !== 'L';
     }
+    function tile(x, y) { return x < 0 || y < 0 || x >= map.w || y >= map.h ? map.tiles[0][0] : map.tiles[y][x]; }
+    var cantos = {};
+    function canto2(cx, cy) {
+      var k = cx + ':' + cy;
+      if (cantos[k]) return cantos[k];
+      var viz = [tile(cx - 1, cy - 1), tile(cx, cy - 1), tile(cx - 1, cy), tile(cx, cy)];
+      var trilha = 0, sombra = 0, terraN = 0;
+      viz.forEach(function (c) { if (c === 'd') trilha++; if (c === '#' || c === 'T' || c === 'R') sombra++; if (c !== '~' && c !== 'L') terraN++; });
+      var n = ruido(cx * 0.21, cy * 0.21) * 0.75 + ruido(cx * 0.8, cy * 0.8) * 0.25;
+      var c = mistura(color(th.g[0]), color(th.g[1]), Math.max(0, Math.min(1, (n - 0.5) * 2.2 + 0.5)));
+      var p = trilha / 4;
+      if (p > 0) c = mistura(c, tint(th.path, 0.94 + ruido(cx * 0.6, cy * 0.6) * 0.12), Math.min(1, p * p * (3 - 2 * p) * 1.15));
+      var escuro = 1 - sombra * 0.075;
+      var mar = map.tiles[0][0] !== 'L';
+      return (cantos[k] = { g: [c[0] * escuro, c[1] * escuro, c[2] * escuro * (sombra ? 1.05 : 1)], terra: terraN });
+    }
+    function agua(cx, cy, lava) {
+      var t = canto2(cx, cy).terra;
+      if (lava) return mistura(color('#ff5a14'), color('#ffc23a'), Math.min(1, t / 3 + ruido(cx * 0.5, cy * 0.5) * 0.3));
+      return t ? mistura(color('#3fb4d8'), color('#a4ecdf'), Math.min(1, t / 3)) : mistura(color('#2486c4'), color('#35a2d6'), ruido(cx * 0.19, cy * 0.19));
+    }
     /* o mar (ou o chão) continua até sumir na névoa, para não aparecer o vazio na beirada */
     if (!serra) {
       var fora = map.tiles[0][0], mar = fora === '~' || fora === 'L', yf = mar ? -0.3 : -0.06, L = 60;
-      var cf = mar ? color(fora === 'L' ? '#ff6a1c' : '#35a7e0') : tint(th.g[0], 0.72), wf = mar ? (fora === 'L' ? 2 : 1) : 0;
+      var cf = mar ? color(fora === 'L' ? '#ff6a1c' : '#2b92cb') : tint(th.g[0], 0.72), wf = mar ? (fora === 'L' ? 2 : 1) : 0;
       for (var fy = -L; fy < map.h + L; fy += 10) for (var fx2 = -L; fx2 < map.w + L; fx2 += 10)
         quad(d, [fx2, yf, fy + 10], [fx2 + 10, yf, fy + 10], [fx2 + 10, yf, fy], [fx2, yf, fy], cf, wf);
     }
     for (var y = -borda; y < map.h + borda; y++) for (var x = -borda; x < map.w + borda; x++) {
       var out = x < 0 || y < 0 || x >= map.w || y >= map.h;
       var t = out ? map.tiles[0][0] : map.tiles[y][x], r = rnd(x, y), k = 0.975 + r * 0.05;
-      var ground = tint(t === 'd' ? th.path : th.g[rnd(x, y, 77) > 0.7 ? 1 : 0], k);
-      if (t === '~' || t === 'L') {
+            if (t === '~' || t === 'L') {
         var lava = t === 'L';
-        quad(d, [x, -0.18, y + 1], [x + 1, -0.18, y + 1], [x + 1, -0.18, y], [x, -0.18, y], color(lava ? '#ff6a1c' : '#35a7e0'), lava ? 2 : 1);
+        chao(d, x, y, -0.18, [agua(x, y + 1, lava), agua(x + 1, y + 1, lava), agua(x + 1, y, lava), agua(x, y, lava)], lava ? 2 : 1);
         /* barranco só onde a água encosta na terra (senão a água ficava riscada) */
         if (terra(x, y - 1)) quad(d, [x, -0.18, y], [x + 1, -0.18, y], [x + 1, 0, y], [x, 0, y], tint(th.g[0], 0.6));
         if (terra(x, y + 1)) quad(d, [x + 1, -0.18, y + 1], [x, -0.18, y + 1], [x, 0, y + 1], [x + 1, 0, y + 1], tint(th.g[0], 0.6));
@@ -1245,7 +1277,7 @@
         continue;
       }
       if (serra && (out || t === '#' || t === 'R')) { serra.tile(d, x, y); continue; }
-      quad(d, [x, 0, y + 1], [x + 1, 0, y + 1], [x + 1, 0, y], [x, 0, y], ground);
+      chao(d, x, y, 0, [canto2(x, y + 1).g, canto2(x + 1, y + 1).g, canto2(x + 1, y).g, canto2(x, y).g]);
       biome(d, id, x, y, t, out);
       if (!out && (t === '.' || t === ',') && rnd(x, y, 21) > 0.5) for (var g3 = 0; g3 < 3; g3++) frustum(d, x + 0.15 + rnd(x, y, 22 + g3) * 0.7, 0, y + 0.15 + rnd(x, y, 27 + g3) * 0.7, 0.035, 0, 0.1 + rnd(x, y, 31 + g3) * 0.08, 3, tint(th.g[0], 1.16 + g3 * 0.06), g3);
       if (!out && t === 'd' && rnd(x, y, 40) > 0.6) frustum(d, x + rnd(x, y, 41) * 0.8 + 0.1, 0, y + rnd(x, y, 42) * 0.8 + 0.1, 0.09, 0.05, 0.05, 6, tint(th.path, 0.82), x);
@@ -1260,7 +1292,7 @@
       } else if (t === 'T') {
         var tx = x + 0.5 + (r - 0.5) * 0.2, tz = y + 0.5 + (rnd(x, y, 2) - 0.5) * 0.2, s = 0.85 + rnd(x, y, 3) * 0.5;
         frustum(d, tx, 0, tz, 0.19, 0.09, 0.62 * s, 6, color('#6e4526'));
-        var leaf = id === 'cristalia' ? (r > 0.5 ? '#9a6aff' : '#4ad8e8') : id === 'ilha' ? '#2fae8a' : id === 'ceu' ? (r > 0.5 ? '#ffc0d8' : '#8ae08a') : id === 'montanha' ? '#2f6a4a' : id === 'neve' ? '#cfe8f2' : id === 'praia' ? '#3fae6a' : id === 'campos' ? (r > 0.7 ? '#e0a23a' : '#5fae3f') : id === 'pantano' ? '#4f6f3a' : id === 'vila' ? (r > 0.75 ? '#f08a6a' : '#4aa84a') : (r > 0.8 ? '#2f8f7a' : '#2e7d3e');
+        var leaf = id === 'floresta' ? (r > 0.86 ? '#2a8f80' : r > 0.45 ? '#1f7350' : '#1a6448') : id === 'vila' ? (r > 0.78 ? '#ee8a62' : r > 0.4 ? '#2f8a58' : '#3f9a50') : id === 'cristalia' ? (r > 0.5 ? '#9a6aff' : '#4ad8e8') : id === 'ilha' ? '#2fae8a' : id === 'ceu' ? (r > 0.5 ? '#ffc0d8' : '#8ae08a') : id === 'montanha' ? '#2f6a4a' : id === 'neve' ? '#cfe8f2' : id === 'praia' ? '#3fae6a' : id === 'campos' ? (r > 0.7 ? '#e0a23a' : '#5fae3f') : id === 'pantano' ? '#4f6f3a' : id === 'vila' ? (r > 0.75 ? '#f08a6a' : '#4aa84a') : (r > 0.8 ? '#2f8f7a' : '#2e7d3e');
         /* dois tipos misturados: árvore de copa redonda e pinheiro em camadas */
         var copa = { floresta: 0.35, vila: 0.8, campos: 0.85, ceu: 0.9, praia: 0.7, ilha: 0.8, pantano: 0.6, cristalia: 0.4, caverna: 0, neve: 0, montanha: 0, abismo: 0.2, castelo: 0.2, torre: 0 }[id];
         if (rnd(x, y, 11) < (copa == null ? 0.4 : copa)) {
@@ -1284,7 +1316,7 @@
         for (var i = 0; i < 6; i++) frustum(d, x + 0.1 + rnd(x, y, i) * 0.8, 0, y + 0.1 + rnd(x, y, i + 9) * 0.8, 0.06, 0, 0.22 + rnd(x, y, i + 3) * 0.2, 3, tint('#9be05a', id === 'castelo' ? 0.6 : 0.95), i);
       } else if (r > 0.76 && !out) {
         var fx = x + 0.2 + rnd(x, y, 4) * 0.6, fz = y + 0.2 + rnd(x, y, 5) * 0.6;
-        if (id === 'vila' || id === 'floresta' || id === 'campos' || id === 'ceu' || (id === 'montanha' && r > 0.84)) { frustum(d, fx, 0, fz, 0.015, 0.015, 0.14, 3, color('#2f7a30')); frustum(d, fx, 0.13, fz, 0.02, 0.09, 0.06, 5, color(['#ff6fa5', '#ffe14d', '#ffffff', '#9a8cff'][Math.floor(rnd(x, y, 6) * 4)])); }
+        if (id === 'vila' || id === 'floresta' || id === 'campos' || id === 'ceu' || (id === 'montanha' && r > 0.84)) { frustum(d, fx, 0, fz, 0.015, 0.015, 0.14, 3, color('#2f7a30')); frustum(d, fx, 0.13, fz, 0.02, 0.09, 0.06, 5, color(({ floresta: ['#ff8fb0', '#ffd25a'], vila: ['#ff7f9e', '#ffffff'], campos: ['#7a6ae0', '#ffffff'], ceu: ['#ff9ac8', '#8fb4ff'], montanha: ['#ffffff', '#b59cff'] }[id] || ['#ffffff', '#ffd25a'])[ruido(x * 0.3, y * 0.3) > 0.5 ? 1 : 0])); }
         else frustum(d, fx, 0, fz, 0.1, 0.04, 0.07, 5, tint(th.path, 0.8), r);
       }
     }
@@ -1495,7 +1527,7 @@
     if (!veu || veu.key !== key) {
       var sol = ctx.createRadialGradient(w * 0.08, -h * 0.1, 0, w * 0.08, -h * 0.1, Math.max(w, h) * 0.85);
       var c = th.sun.map(function (v) { return Math.min(255, Math.round(120 + v * 180)); }).join(',');
-      sol.addColorStop(0, 'rgba(' + c + ',0.13)'); sol.addColorStop(1, 'rgba(' + c + ',0)');
+      sol.addColorStop(0, 'rgba(' + c + ',0.07)'); sol.addColorStop(1, 'rgba(' + c + ',0)');
       var borda = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.45, w / 2, h / 2, Math.hypot(w, h) * 0.6);
       borda.addColorStop(0, 'rgba(10,6,30,0)'); borda.addColorStop(1, 'rgba(10,6,30,0.46)');
       veu = { key: key, sol: sol, borda: borda };
@@ -1556,7 +1588,7 @@
   }
   function village(k) {
     k = Math.round(k * 40) / 40;
-    var night = { sky: '#1d1840', fog: '#332c5c', sun: [0.36, 0.3, 0.42], amb: [0.56, 0.5, 0.74] };
+    var night = { sky: '#1d1840', fog: '#2c3260', sun: [0.44, 0.38, 0.34], amb: [0.5, 0.58, 0.8] };
     var day = { sky: '#ffd29a', fog: '#f4c4a0', sun: [0.88, 0.68, 0.42], amb: [0.72, 0.66, 0.68] };
     function v(a, b) { return a.map(function (n, i) { return n * (1 - k) + b[i] * k; }); }
     return { g: THEME.vila.g, path: THEME.vila.path, mote: THEME.vila.mote, sky: mixHex(night.sky, day.sky, k), fog: mixHex(night.fog, day.fog, k), sun: v(night.sun, day.sun), amb: v(night.amb, day.amb) };
