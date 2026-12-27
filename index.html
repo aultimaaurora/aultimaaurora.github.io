@@ -460,10 +460,17 @@ html,body{overflow:hidden}
 .tutorial{position:absolute;z-index:8;left:50%;top:30%;transform:translateX(-50%);width:min(320px,70vw);text-align:center;border:2px solid #ffd97a;background:#1a1140f2;padding:10px}
 .tutorial[hidden]{display:none}.tutorial b{color:#ffe36b;font-size:16px}.tutorial p{margin:5px 0 8px}.tutorial .row{justify-content:center;gap:8px}
 #app.cine .faixa,#app.cine .tutorial{display:none}
+/* raridade dos equipamentos */
+.layer .card.gear{--r:#b8bcc8;border:2px solid var(--r);box-shadow:inset 0 0 18px -6px var(--r)}
+.layer .card.gear.r1{--r:#5fd47a}.layer .card.gear.r2{--r:#4aa8ff}.layer .card.gear.r3{--r:#b56cff}.layer .card.gear.r4{--r:#ffb52e}.layer .card.gear.r5{--r:#ff5a8a}
+.layer .card.gear .raridade{display:block;font-weight:900;text-transform:uppercase;letter-spacing:2px;font-size:10px;color:var(--r)}
+.layer .card.gear h3{color:var(--r)}.layer .card.gear.on{box-shadow:0 0 14px var(--r),inset 0 0 22px -6px var(--r)}
+.layer .card.ficha{text-align:center;display:flex;flex-wrap:wrap;justify-content:center;align-items:baseline;gap:2px 14px}
+.ficha strong{font-size:20px;color:#ffe36b;text-shadow:0 2px 0 #7a3a10}
 </style>
 <div id="app"></div>
 <script src="firebase-config.js"></script>
-<script>window.APP_VERSION = '3a9d640a047c';</script>
+<script>window.APP_VERSION = '9cfb891768a3';</script>
 <script>if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' });</script>
 <script>
 /* core.js: espaco global G, barramento de eventos, estado e salvamento */
@@ -1569,14 +1576,22 @@ html,body{overflow:hidden}
   function gearPanel(c) {
     var s = G.state, g = bag(), top = c.scrollTop;
     c.textContent = '';
-    el('div', 'card gold', '🪙 ' + s.gold + ' · ⚔️ ' + s.atk + ' · 🛡️ ' + s.def + ' · 💚 ' + s.maxHp, c);
+    /* ficha do herói: poder de combate junta nível, ataque, defesa, vida e crítico */
+    var poder = Math.round(s.atk * 12 + s.def * 9 + s.maxHp / 2 + s.level * 20 + (s.crit || 0) * 400);
+    var ficha = el('div', 'card gold ficha', null, c);
+    el('b', null, s.name + ' · Nível ' + s.level, ficha);
+    el('strong', null, '⚡ Poder ' + poder, ficha);
+    el('span', null, '🪙 ' + s.gold + ' · ⚔️ ' + s.atk + ' · 🛡️ ' + s.def + ' · 💚 ' + s.maxHp, ficha);
     [['weapon', '⚔️ Armas'], ['arm', '🛡️ Armaduras']].forEach(function (sec) {
       el('h2', null, sec[1], c);
       var t = info(sec[0]);
       t.list.forEach(function (x) {
         if (x.adm && t.own[x.id] == null) return; /* só aparece para quem ganhou pelo painel */
         var plus = t.own[x.id], has = plus != null, on = g[t.key] === x.id || (!g[t.key] && x === t.list[0]);
-        var card = el('div', 'card gear' + (on ? ' on' : ''), null, c);
+        var comuns = t.list.filter(function (q) { return !q.adm; });
+        var r = x.adm ? 5 : Math.min(4, Math.floor(comuns.indexOf(x) * 5 / comuns.length));
+        var card = el('div', 'card gear r' + r + (on ? ' on' : ''), null, c);
+        el('small', 'raridade', ['Comum', 'Incomum', 'Raro', 'Épico', 'Lendário', 'Mítico'][r], card);
         el('h3', null, x.name + (has && plus ? ' +' + plus : '') + (on ? ' · em uso' : ''), card);
         el('p', null, sec[0] === 'arm' ? '🛡️ +' + aDef(x, plus) + ' defesa · 💚 +' + aHp(x, plus) + ' HP'
           : '⚔️ +' + wAtk(x, plus) + ' ataque' + (x.crit ? ' · ⚡ +' + Math.round(x.crit * 100) + '% crítico' : '') + (x.desc ? ' · ' + x.desc : ''), card);

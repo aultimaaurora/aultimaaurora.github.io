@@ -150,14 +150,22 @@
   function gearPanel(c) {
     var s = G.state, g = bag(), top = c.scrollTop;
     c.textContent = '';
-    el('div', 'card gold', '🪙 ' + s.gold + ' · ⚔️ ' + s.atk + ' · 🛡️ ' + s.def + ' · 💚 ' + s.maxHp, c);
+    /* ficha do herói: poder de combate junta nível, ataque, defesa, vida e crítico */
+    var poder = Math.round(s.atk * 12 + s.def * 9 + s.maxHp / 2 + s.level * 20 + (s.crit || 0) * 400);
+    var ficha = el('div', 'card gold ficha', null, c);
+    el('b', null, s.name + ' · Nível ' + s.level, ficha);
+    el('strong', null, '⚡ Poder ' + poder, ficha);
+    el('span', null, '🪙 ' + s.gold + ' · ⚔️ ' + s.atk + ' · 🛡️ ' + s.def + ' · 💚 ' + s.maxHp, ficha);
     [['weapon', '⚔️ Armas'], ['arm', '🛡️ Armaduras']].forEach(function (sec) {
       el('h2', null, sec[1], c);
       var t = info(sec[0]);
       t.list.forEach(function (x) {
         if (x.adm && t.own[x.id] == null) return; /* só aparece para quem ganhou pelo painel */
         var plus = t.own[x.id], has = plus != null, on = g[t.key] === x.id || (!g[t.key] && x === t.list[0]);
-        var card = el('div', 'card gear' + (on ? ' on' : ''), null, c);
+        var comuns = t.list.filter(function (q) { return !q.adm; });
+        var r = x.adm ? 5 : Math.min(4, Math.floor(comuns.indexOf(x) * 5 / comuns.length));
+        var card = el('div', 'card gear r' + r + (on ? ' on' : ''), null, c);
+        el('small', 'raridade', ['Comum', 'Incomum', 'Raro', 'Épico', 'Lendário', 'Mítico'][r], card);
         el('h3', null, x.name + (has && plus ? ' +' + plus : '') + (on ? ' · em uso' : ''), card);
         el('p', null, sec[0] === 'arm' ? '🛡️ +' + aDef(x, plus) + ' defesa · 💚 +' + aHp(x, plus) + ' HP'
           : '⚔️ +' + wAtk(x, plus) + ' ataque' + (x.crit ? ' · ⚡ +' + Math.round(x.crit * 100) + '% crítico' : '') + (x.desc ? ' · ' + x.desc : ''), card);

@@ -446,3 +446,10 @@ html,body{overflow:hidden}
 .tutorial{position:absolute;z-index:8;left:50%;top:30%;transform:translateX(-50%);width:min(320px,70vw);text-align:center;border:2px solid #ffd97a;background:#1a1140f2;padding:10px}
 .tutorial[hidden]{display:none}.tutorial b{color:#ffe36b;font-size:16px}.tutorial p{margin:5px 0 8px}.tutorial .row{justify-content:center;gap:8px}
 #app.cine .faixa,#app.cine .tutorial{display:none}
+/* raridade dos equipamentos */
+.layer .card.gear{--r:#b8bcc8;border:2px solid var(--r);box-shadow:inset 0 0 18px -6px var(--r)}
+.layer .card.gear.r1{--r:#5fd47a}.layer .card.gear.r2{--r:#4aa8ff}.layer .card.gear.r3{--r:#b56cff}.layer .card.gear.r4{--r:#ffb52e}.layer .card.gear.r5{--r:#ff5a8a}
+.layer .card.gear .raridade{display:block;font-weight:900;text-transform:uppercase;letter-spacing:2px;font-size:10px;color:var(--r)}
+.layer .card.gear h3{color:var(--r)}.layer .card.gear.on{box-shadow:0 0 14px var(--r),inset 0 0 22px -6px var(--r)}
+.layer .card.ficha{text-align:center;display:flex;flex-wrap:wrap;justify-content:center;align-items:baseline;gap:2px 14px}
+.ficha strong{font-size:20px;color:#ffe36b;text-shadow:0 2px 0 #7a3a10}
