@@ -307,6 +307,7 @@
   }
 
   G.engine = {
+    active: function () { return running && !paused && !document.hidden; },
     start: start, stop: stop, pause: pause, resume: resume,
     walkable: walkable, changeMap: changeMap, interact: interact,
     input: input

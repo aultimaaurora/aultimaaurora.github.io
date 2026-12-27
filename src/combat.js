@@ -12,6 +12,9 @@
   var enemies = [], cooldowns = {}, buffs = { shield: 0, fury: 0, orbit: 0 }, fields = [];
   var projectiles = [], effects = [], respawns = [];
   var mapId = null, invuln = 0, dead = false;
+  /* sala privada: follow = os monstros são os do anfitrião; peers = amigos que os monstros também perseguem */
+  var net = { follow: false, peers: [], hits: {}, gone: [] };
+  function novoId() { return Math.random().toString(36).slice(2, 8); }
 
   function emit(ev, p) { if (G.bus) G.bus.emit(ev, p); }
   function toast(msg) { emit('toast', msg); }
@@ -136,7 +139,7 @@
     var elite = !d.boss && Math.random() < 0.08;
     if (elite) d = Object.assign({}, d, { name: 'Campeão ' + d.name, hp: d.hp * 3, atk: Math.round(d.atk * 1.25), xp: d.xp * 3, gold: d.gold * 4 });
     enemies.push({
-      elite: elite, id: id, def: d, boss: !!d.boss,
+      nid: novoId(), elite: elite, id: id, def: d, boss: !!d.boss,
       name: d.name || id, emoji: d.emoji || '👾',
       x: p.x, y: p.y, homeX: p.x, homeY: p.y,
       hp: num(d.hp, 20), maxHp: num(d.hp, 20),
@@ -152,6 +155,7 @@
     projectiles.length = 0;
     effects.length = 0;
     respawns.length = 0;
+    net.follow = false; net.peers = []; net.hits = {}; net.gone = [];
     for (var k in cooldowns) delete cooldowns[k];
     fields.length = 0;
     buffs.shield = buffs.fury = buffs.orbit = 0;
@@ -173,6 +177,13 @@
     var dmg = Math.max(1, Math.round((raw * (crit ? 1.8 : 1) - num(e.def.def, 0)) * (0.9 + Math.random() * 0.2)));
     emit('hitfx', { crit: crit });
     if (e.onHit) { e.flash = 0.15; text(e.x, e.y - 0.4, crit ? dmg + '!' : dmg, '#ffe066', crit ? 19 : undefined); e.onHit(dmg); return; }
+    if (net.follow && !e.temp && e.synced) {
+      /* convidado: manda o dano ao anfitrião; quem decide a morte é ele */
+      net.hits[e.nid] = (net.hits[e.nid] || 0) + dmg;
+      e.hp = Math.max(1, e.hp - dmg); e.hitAt = Date.now(); e.flash = 0.15;
+      text(e.x, e.y - 0.4, crit ? dmg + '!' : dmg, '#ffe066', crit ? 19 : undefined);
+      return;
+    }
     e.hp -= dmg;
     e.flash = 0.15;
     e.aggro = AGGRO_HIT_TIME;
@@ -184,6 +195,7 @@
     var i = enemies.indexOf(e);
     if (i < 0) return;
     enemies.splice(i, 1);
+    if (!net.follow && !e.temp) { net.gone.push(e.nid); if (net.gone.length > 20) net.gone.shift(); }
     var s = G.state, d = e.def, prog = G.prog || {};
     if (!s) return;
     s.kills = s.kills || {};
@@ -208,7 +220,7 @@
     if (d.boss) {
       s.flags = s.flags || {};
       s.flags['boss_' + e.id] = true;
-    } else if (!e.temp) {
+    } else if (!e.temp && !(net.follow && e.synced)) {
       respawns.push({ id: e.id, t: RESPAWN });
     }
 
@@ -368,6 +380,14 @@
     e.flash -= dt;
     if (e.frozen > 0) { e.frozen -= dt; return; }
     e.hitCd -= dt; e.aggro -= dt;
+    if (net.follow && e.synced) {
+      var k = Math.min(1, dt * 9);
+      e.x += (e.tx - e.x) * k; e.y += (e.ty - e.y) * k;
+      if (e.hitCd <= 0 && invuln <= 0 && dist(e, s) <= CONTACT_DIST + (e.r - 0.32) && clearLine(e, s)) { e.hitCd = CONTACT_CD; hurtPlayer(e); }
+      return;
+    }
+    var me = s;
+    net.peers.forEach(function (p) { if (dist(e, p) < dist(e, s)) s = p; });
     var d = dist(e, s), speed = num(e.def.speed, 1.5), dx = 0, dy = 0;
     var chase = e.aggro > 0 || (d < (e.boss ? AGGRO + 1 : AGGRO) && clearLine(e, s));
     var rumo = chase && d < LEASH + 2 ? steer(e, s, e.r * 0.9, dt) : null;
@@ -395,10 +415,61 @@
         e.wt = 0;
       }
     }
-    if (e.hitCd <= 0 && invuln <= 0 && dist(e, s) <= CONTACT_DIST + (e.r - 0.32) && clearLine(e, s)) {
+    if (e.hitCd <= 0 && invuln <= 0 && dist(e, me) <= CONTACT_DIST + (e.r - 0.32) && clearLine(e, me)) {
       e.hitCd = CONTACT_CD;
       hurtPlayer(e);
     }
+  }
+
+  /* ---------- monstros compartilhados na sala ---------- */
+  function snapshot() {
+    return enemies.filter(function (e) { return !e.temp && !e.onHit; }).map(function (e) {
+      return [e.nid, e.id, Math.round(e.x * 100) / 100, Math.round(e.y * 100) / 100, Math.round(e.hp), Math.round(e.maxHp), e.elite ? 1 : 0];
+    });
+  }
+  function follow(list, gone) {
+    net.follow = true; respawns.length = 0;
+    var vistos = {};
+    list.forEach(function (v) {
+      var id = String(v[1]), d = monsterDef(id), x = Number(v[2]), y = Number(v[3]), hp = Number(v[4]), max = Number(v[5]);
+      if (!d || !isFinite(x) || !isFinite(y) || !(hp > 0) || !(max > 0)) return;
+      vistos[v[0]] = 1;
+      var e = enemies.filter(function (q) { return q.nid === v[0]; })[0];
+      if (!e) {
+        /* o meu chefe local dá lugar ao do anfitrião */
+        if (d.boss) enemies.slice().forEach(function (q) { if (q.id === id && !q.synced) remove(q); });
+        if (v[6]) d = Object.assign({}, d, { name: 'Campeão ' + d.name, hp: d.hp * 3, atk: Math.round(d.atk * 1.25), xp: d.xp * 3, gold: d.gold * 4 });
+        e = { nid: v[0], elite: !!v[6], id: id, def: d, boss: !!d.boss, name: d.name || id, emoji: d.emoji || '👾', x: x, y: y, homeX: x, homeY: y,
+          hp: hp, maxHp: max, r: d.boss ? 0.45 : 0.32, hitCd: 0.8, flash: 0, aggro: 0, wx: 0, wy: 0, wt: 0 };
+        enemies.push(e);
+      }
+      e.synced = true; e.tx = x; e.ty = y; e.maxHp = max;
+      e.hp = Date.now() - (e.hitAt || 0) < 1500 ? Math.min(e.hp, hp) : hp;
+    });
+    enemies.slice().forEach(function (e) {
+      if (vistos[e.nid] || e.temp || e.onHit) return;
+      if (e.synced && gone.indexOf(e.nid) >= 0) kill(e); /* derrotado: todos ganham a recompensa */
+      else if (e.synced || !e.boss) remove(e);
+    });
+  }
+  /* o anfitrião saiu: passo a comandar e reponho o que falta */
+  function lead() {
+    if (!net.follow) return;
+    net.follow = false;
+    enemies.forEach(function (e) { e.synced = false; });
+    (((G.data.levels || {})[mapId] || {}).spawns || []).forEach(function (sp) {
+      var d = monsterDef(sp.monster);
+      if (!d || d.boss) return;
+      var n = num(sp.count, 1) - enemies.filter(function (e) { return e.id === sp.monster && !e.temp; }).length;
+      for (var i = 0; i < n; i++) respawns.push({ id: sp.monster, t: RESPAWN });
+    });
+  }
+  function hit(nid, dmg) {
+    var e = enemies.filter(function (q) { return q.nid === nid; })[0];
+    if (!e || !(dmg > 0)) return;
+    e.hp -= dmg; e.flash = 0.15; e.aggro = AGGRO_HIT_TIME;
+    text(e.x, e.y - 0.4, Math.round(dmg), '#9fe8ff');
+    if (e.hp <= 0) kill(e);
   }
 
   function updateProjectiles(dt) {
@@ -456,7 +527,7 @@
   }
 
   function spawnCustom(id, def, x, y) {
-    var e = { id: id, def: def, boss: !!def.boss, name: def.name, x: x, y: y, homeX: x, homeY: y,
+    var e = { nid: novoId(), id: id, def: def, boss: !!def.boss, name: def.name, x: x, y: y, homeX: x, homeY: y,
       hp: def.hp, maxHp: def.hp, r: def.boss ? 0.6 : 0.32, hitCd: 1, flash: 0, aggro: 9999, wx: 0, wy: 0, wt: 0 };
     enemies.push(e);
     return e;
@@ -474,6 +545,7 @@
   }
 
   G.combat = {
+    net: net, snapshot: snapshot, follow: follow, lead: lead, hit: hit,
     buffs: buffs, fields: fields, sight: clearLine, steer: steer, moveBody: move, spawnCustom: spawnCustom, remove: remove, strike: strike, ring: ring,
     reset: reset, update: update, attack: attack, cast: cast,
     enemies: enemies, cooldowns: cooldowns, projectiles: projectiles, effects: effects, damage: damageEnemy

@@ -33,10 +33,44 @@
   function send() {
     var s = G.state;
     if (!room || !uid() || !s) return;
-    db('rooms/' + room + '/players/' + uid()).set({ name: clean(s.name, 20) || 'Herói', level: s.level, map: String(s.mapId).slice(0, 30), x: Math.round(s.x * 100) / 100, y: Math.round(s.y * 100) / 100,
-      t: firebase.database.ServerValue.TIMESTAMP, hero: myLook(), pets: JSON.stringify(G.pets.squad()).slice(0, 200) }).catch(function () {});
+    var C = G.combat, row = { a: G.engine.active() ? 1 : 0 };
+    if (anfitriao === uid()) { row.mobs = JSON.stringify(C.snapshot()); row.gone = JSON.stringify(C.net.gone); }
+    else if (anfitriao) row.hits = JSON.stringify(C.net.hits);
+    db('rooms/' + room + '/players/' + uid()).set(Object.assign(row, { name: clean(s.name, 20) || 'Herói', level: s.level, map: String(s.mapId).slice(0, 30), x: Math.round(s.x * 100) / 100, y: Math.round(s.y * 100) / 100,
+      t: firebase.database.ServerValue.TIMESTAMP, hero: myLook(), pets: JSON.stringify(G.pets.squad()).slice(0, 200) })).catch(function () {});
   }
-  var offset = 0;
+  var offset = 0, anfitriao = null, vistos = {}, ultimoEnvio = 0;
+  function ler(t, vazio) { try { return JSON.parse(t) || vazio; } catch (e) { return vazio; } }
+  /* quem está no mesmo lugar divide os monstros: o jogador ativo de menor código comanda */
+  function sincronizar() {
+    var s = G.state, C = G.combat;
+    if (!room || !s) return;
+    var juntos = Object.keys(players).filter(function (k) { var p = players[k]; return k !== uid() && fresh(p) && p.map === s.mapId; });
+    if (!juntos.length || s.mapId === 'evento' || s.mapId === 'arena') {
+      anfitriao = null; vistos = {}; C.lead(); C.net.peers = [];
+    } else {
+      var ativos = juntos.filter(function (k) { return players[k].a; });
+      if (G.engine.active()) ativos.push(uid());
+      var novo = ativos.sort()[0] || null;
+      if (novo !== anfitriao) { anfitriao = novo; vistos = {}; C.net.hits = {}; }
+      C.net.peers = juntos.map(function (k) { return { x: Number(players[k].x), y: Number(players[k].y) }; }).filter(function (p) { return isFinite(p.x) && isFinite(p.y); });
+      if (anfitriao === uid()) {
+        C.lead();
+        juntos.forEach(function (k) {
+          var h = ler(players[k].hits, {}), antes = vistos[k];
+          /* na primeira leitura só anota: dano antigo não conta de novo */
+          if (antes) Object.keys(h).forEach(function (n) { C.hit(n, Number(h[n]) - (antes[n] || 0)); });
+          vistos[k] = h;
+        });
+      } else if (anfitriao) {
+        var host = players[anfitriao];
+        if (host.mobs && host.mobs !== vistos.mobs) { vistos.mobs = host.mobs; C.follow(ler(host.mobs, []), ler(host.gone, [])); }
+      }
+    }
+    var agora = Date.now();
+    if (juntos.length && agora - ultimoEnvio > 220) { ultimoEnvio = agora; send(); }
+  }
+  setInterval(sincronizar, 110);
   function enter(code) {
     leave();
     room = code; players = {}; ghosts = {};
