@@ -2,6 +2,16 @@
 (function () {
   'use strict';
   var G = window.G, KEY = 'aventura.v1';
+  /* temporada nova (lançamento): apaga o progresso antigo deste aparelho e sai da conta, uma única vez.
+     Para zerar de novo no futuro, é só trocar o número. */
+  var TEMPORADA = '2';
+  try {
+    if (localStorage.getItem('aventura.temporada') !== TEMPORADA) {
+      Object.keys(localStorage).forEach(function (k) { if (k === 'aventura.v1' || k.indexOf('aventura.v1.') === 0 || k === 'aventura.dono' || k === 'aventura.ban') localStorage.removeItem(k); });
+      localStorage.setItem('aventura.sair', '1');
+      localStorage.setItem('aventura.temporada', TEMPORADA);
+    }
+  } catch (e) { /* sem armazenamento */ }
   var localSave = G.save, timer = 0, listeners = [], trocando = false, DONO = 'aventura.dono';
 
   /* cada conta Google tem a sua cópia neste aparelho; KEY é sempre a da conta em uso */
@@ -57,6 +67,10 @@
     await Promise.all([script(base + 'auth-compat.js'), script(base + 'database-compat.js')]);
     firebase.initializeApp(window.FIREBASE_CONFIG);
     G.cloud.db = firebase.database();
+    if (localStorage.getItem('aventura.sair')) {
+      await firebase.auth().signOut();
+      localStorage.removeItem('aventura.sair');
+    }
     await new Promise(function (done) {
       firebase.auth().onAuthStateChanged(async function (u) {
         if (trocando) return;
