@@ -5,7 +5,7 @@
 
   var ATTR = [
     ['forca', '💪', 'Força', '+2 de ataque'], ['vida', '💚', 'Vitalidade', '+12 de HP'], ['defesa', '🛡️', 'Resistência', '+1 de defesa'],
-    ['energia', '🔷', 'Energia', '+5 de MP'], ['agilidade', '💨', 'Agilidade', '+1,5% de velocidade'], ['sorte', '🍀', 'Sorte', '+1,5% de golpe crítico e +2% de ouro']
+    ['energia', '🔷', 'Energia', '+5 de MP'], ['sorte', '🍀', 'Sorte', '+1,5% de golpe crítico e +2% de ouro']
   ];
   function w(id, name, atk, level, price, kind, color, crit, boss, desc) { return { id: id, name: name, atk: atk, level: level, price: price, kind: kind, color: color, crit: crit || 0, boss: boss, desc: desc }; }
   var WEAPONS = [
@@ -67,7 +67,7 @@
     s.def += aDef(ar, g.arms[ar.id]) + (at.defesa || 0);
     s.maxHp += aHp(ar, g.arms[ar.id]) + 12 * (at.vida || 0);
     s.maxMp += 5 * (at.energia || 0);
-    s.speed = 1 + 0.015 * (at.agilidade || 0);
+    s.speed = 1;
     s.crit = 0.03 + wp.crit + 0.015 * (at.sorte || 0);
     s.luck = 0.02 * (at.sorte || 0);
   }
