@@ -1757,6 +1757,45 @@
     label(a.name, x, a.small ? 1.5 : 1.85, z, '#ffe9a8', 12);
   }
 
+  /* vida no mundo: borboletas, vaga-lumes e pássaros (só enfeite, não colidem) */
+  var BORBOLETA = { vila: ['#ff8fc0', '#ffd23f', '#7ad7ff'], campos: ['#ffd23f', '#ffffff', '#ff8a4a'], floresta: ['#7affd0', '#c9a0ff'], ilha: ['#ff6a8a', '#ffe36b'], cristalia: ['#d0a0ff', '#8ff0ff'] };
+  var VAGALUME = { floresta: '#d8ff6a', pantano: '#b8ff5a', caverna: '#7fe9ff', abismo: '#c98aff' };
+  var PASSARO = { vila: '#5a4a66', campos: '#4a3a2a', praia: '#f4f8ff', ilha: '#f4f8ff', montanha: '#3a3038', neve: '#5a6a8a', deserto: '#6a4a2a', floresta: '#2a4a5a' };
+  function bichinhos(bioma, s) {
+    var i, cores = BORBOLETA[bioma];
+    if (cores) for (i = 0; i < 9; i++) {
+      /* cada uma mora num quadrado do mapa que se repete em volta do herói */
+      var bx = i * 5.37, bz = i * 3.11;
+      var x = bx + Math.round((s.x - bx) / 14) * 14 + Math.sin(clock * 0.7 + i) * 1.4;
+      var z = bz + Math.round((s.y - bz) / 12) * 12 + Math.cos(clock * 0.9 + i * 2) * 1.1;
+      var y = 0.7 + Math.sin(clock * 2.3 + i) * 0.25, giro = clock * 0.8 + i, bate = Math.sin(clock * 16 + i) * 0.9;
+      var b = trs(x, y, z, giro);
+      P(b, 'ball', 0.08, Math.sin(bate) * 0.06, 0, 0.17, 0.03, 0.15, cores[i % cores.length], { rz: bate, e: 0.5 });
+      P(b, 'ball', -0.08, Math.sin(bate) * 0.06, 0, 0.17, 0.03, 0.15, cores[i % cores.length], { rz: -bate, e: 0.5 });
+    }
+    if (VAGALUME[bioma]) for (i = 0; i < 14; i++) {
+      var vx = i * 2.71, vz = i * 4.13;
+      var px = vx + Math.round((s.x - vx) / 13) * 13 + Math.sin(clock * 0.5 + i) * 0.8;
+      var pz = vz + Math.round((s.y - vz) / 11) * 11 + Math.cos(clock * 0.4 + i * 3) * 0.8;
+      var py = 0.5 + (i % 4) * 0.25 + Math.sin(clock + i) * 0.2, brilho = 0.5 + 0.5 * Math.sin(clock * 3 + i * 2);
+      put(mesh.ball, trs(px, py, pz, 0, 0, 0, 0.06), color(VAGALUME[bioma]), { e: 1 });
+      put(mesh.ball, trs(px, py, pz, 0, 0, 0, 0.22), color(VAGALUME[bioma]), { e: 1, a: 0.22 * brilho });
+    }
+    if (PASSARO[bioma]) {
+      /* um bando cruza o céu a cada 18 segundos; a sombra passa pelo chão */
+      var volta = (clock % 18) / 6;
+      if (volta < 1) for (i = 0; i < 4; i++) {
+        var ax = s.x - 11 + volta * 22 - Math.abs(i - 1.5) * 0.7, az = s.y - 2.5 + (i - 1.5) * 0.8;
+        var asa = Math.sin(clock * 9 + i) * 0.6, ave = trs(ax, 3.2 + Math.sin(clock * 2 + i) * 0.15, az);
+        P(ave, 'ball', 0, 0, 0, 0.3, 0.1, 0.12, PASSARO[bioma]);
+        P(ave, 'box', 0, Math.sin(asa) * 0.12, 0.2, 0.14, 0.02, 0.34, PASSARO[bioma], { rx: -asa });
+        P(ave, 'box', 0, Math.sin(asa) * 0.12, -0.2, 0.14, 0.02, 0.34, PASSARO[bioma], { rx: asa });
+        shadow(ax, az, 0.14);
+      }
+    }
+  }
+  var FALAS = ['Que bom te ver!', 'Cuidado por aí.', 'A aurora há de voltar...', 'Já viu os contratos de hoje?', 'Os monstros andam inquietos.', 'Leve poções com você.', 'Ouvi falar de um baú escondido...', 'Boa sorte, herói!'];
+
   function frame() {
     var s = G.state, cine = s && G.cut && G.cut.cam(), stage = (cine && cine.stage) || {};
     var view = s && (stage.map || s.mapId), away = s && view !== s.mapId, map = s && G.data.maps[view];
@@ -1852,6 +1891,9 @@
       shadow(x, z, 0.32);
       human(trs(x, Math.sin(clock * 2 + x) * 0.012, z, Math.atan2(s.x - x, s.y - z)), info.look, 0, 0);
       if (info) label(info.name, x, 1.8, z, '#ffe9a8');
+      /* de vez em quando puxam conversa quando o herói passa perto */
+      var perto = Math.hypot(x - s.x, z - s.y), vez = clock / 6 + n.x * 0.37 + n.y * 0.21;
+      if (perto > 1.4 && perto < 4.5 && vez % 1 < 0.45) label('💬 ' + FALAS[(Math.floor(vez) + n.x + n.y) % FALAS.length], x, 2.55, z, '#ffffff', 12);
       put(mesh.cone, trs(x, 2.15 + Math.sin(clock * 4) * 0.08, z, clock * 2, Math.PI, 0, 0.2, 0.26, 0.2), color('#ffd23f'), { e: 1 });
       if (Math.hypot(x - s.x, z - s.y) <= 1.4) label('✋ Falar', x, 0.1, z + 0.8, '#fff');
     });
@@ -2026,6 +2068,7 @@
     if (Math.random() < dt * 7) spark(s.x + (Math.random() - 0.5) * 11, 0.3 + Math.random(), s.y + (Math.random() - 0.5) * 11, th.mote, 1, 0.12, 0.16, 0.25, 3);
     var wx = { vila: ['#ffc0d8', -0.3, 5], campos: ['#fff2b0', -0.15, 6], pantano: ['#d8ff6a', 0.25, 6], praia: ['#ffffff', 0.2, 4], ceu: ['#ffffff', -0.2, 6], caverna: ['#7fe9ff', 0.2, 5], castelo: ['#d29bff', 0.3, 5], torre: ['#5affb0', 0.5, 5], neve: ['#ffffff', -0.9, 14], montanha: ['#e8f0ff', -1.3, 10], floresta: ['#c8e06a', -0.35, 4], deserto: ['#f0d090', -0.1, 7], vulcao: ['#ff8a3c', 0.8, 7], ilha: ['#e8ffff', 0.5, 4], cristalia: ['#c9a0ff', -0.3, 5], abismo: ['#ff6ad0', 0.6, 6] }[map.theme || view];
     if (wx && Math.random() < dt * wx[2]) spark(s.x + (Math.random() - 0.5) * 12, wx[1] < 0 ? 3 : 0.2, s.y + (Math.random() - 0.5) * 12, wx[0], 1, 0.3, 0.16, wx[1], 3);
+    if (!cine && !away) bichinhos(map.theme || view, s);
     drawShows(dt);
     drawParts(dt, H);
     clima(th);
