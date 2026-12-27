@@ -431,19 +431,6 @@ label.check input{width:20px;height:20px;flex:none}
 .burger.tem-correio::after{content:'';position:absolute;top:-4px;right:-4px;width:14px;height:14px;border-radius:50%;background:#ff3a4a;border:2px solid #fff}
 .banido{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;padding:20px;background:#0c0722;text-align:center}
 /* viagem entre lugares (não bloqueia o toque) */
-.viagem{position:fixed;inset:0;z-index:60;pointer-events:none;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;
-background:radial-gradient(circle,#3a2180 0,#160b38 45%,#07030f 100%);animation:viagemAbre 1.8s ease-in forwards}
-.viagem i{font-style:normal;font-size:min(20vw,84px);line-height:1;animation:viagemVai 1.8s ease-in-out forwards}
-.viagem i svg{width:1em;height:1em}
-.viagem s{width:200%;height:6px;margin:6px 0 14px;background:repeating-linear-gradient(90deg,#ffe9a8 0 22px,transparent 22px 44px);opacity:.6;animation:viagemChao 1.8s linear}
-.viagem.v-barco{background:linear-gradient(#7ec8ee 0,#2a7ab8 55%,#0c3a66 100%)}
-.viagem.v-balao,.viagem.v-fenda{background:linear-gradient(#5a9cf0 0,#b9d8ff 60%,#f4e2c4 100%)}
-.viagem.v-camelo{background:linear-gradient(#f0a860 0,#c0703a 60%,#5a2a14 100%)}
-.viagem.v-trilha,.viagem.v-passarela{background:linear-gradient(#2f6a58 0,#1c4438 60%,#0c1f1a 100%)}
-.viagem.v-gruta,.viagem.v-porta{background:radial-gradient(circle,#3a2a3a 0,#140d18 50%,#050307 100%)}
-@keyframes viagemVai{0%{transform:translate(-45vw,0)}25%{transform:translate(-12vw,-8px)}50%{transform:translate(0,0)}75%{transform:translate(12vw,-8px)}100%{transform:translate(45vw,0)}}
-@keyframes viagemChao{to{background-position-x:-260px}}
-.viagem small{position:relative;color:#c9b8ff;letter-spacing:3px;text-transform:uppercase;font-size:12px;animation:viagemNome .5s .15s both}
-.viagem h2{position:relative;margin:4px 16px;color:#ffe9a8;font-size:min(8vw,38px);text-align:center;text-shadow:0 0 18px #7a4aff,0 3px 0 #1a0b33;animation:viagemNome .5s .25s both}
-@keyframes viagemNome{from{opacity:0;transform:translateY(16px) scale(.85)}to{opacity:1;transform:none}}
-@keyframes viagemAbre{0%,68%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(1.5);visibility:hidden}}
+.viagem{position:fixed;inset:0;z-index:60;pointer-events:none;display:flex;align-items:center;justify-content:center;background:#07040f;animation:viagemSome .8s ease-in forwards}
+.viagem h2{margin:0 16px;color:#ffe9a8;font-size:min(7vw,30px);text-align:center}
+@keyframes viagemSome{0%{opacity:1}45%{opacity:1}100%{opacity:0}}

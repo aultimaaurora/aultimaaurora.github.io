@@ -297,7 +297,7 @@
     el('div', 'card', 'Viagem rápida para áreas que você já visitou. No mapa pequeno: roxo é caminho, amarelo é baú, azul é personagem.', c);
     var grid = el('div', 'grid', null, c);
     Object.keys(G.data.maps).forEach(function (id) {
-      if (id === 'arena' || G.data.maps[id].lair) return;
+      if (id === 'arena' || G.data.maps[id].lair || G.data.maps[id].route) return;
       var seen = id === 'vila' || G.state.flags['visit_' + id];
       var b = btn((G.state.mapId === id ? '📍 ' : seen ? '' : '🔒 ') + (seen ? G.data.lore.areas[id].name : 'Não descoberto'), function () {
         closePanel(); G.engine.changeMap(id);
@@ -515,19 +515,13 @@
     });
   }
 
-  /* cena curta de viagem: mostra como você vai e para onde */
-  var VIAGEM = { trilha: ['🚶', 'Caminhando para'], passarela: ['🚶', 'Atravessando até'], gruta: ['🔦', 'Entrando em'], escada: ['🧗', 'Subindo para'], corda: ['🧗', 'Escalando até'],
-    ponte: ['🚶', 'Cruzando a ponte para'], porta: ['🚪', 'Entrando em'], barco: ['⛵', 'Navegando para'], camelo: ['🐫', 'Seguindo de caravana para'], balao: ['🎈', 'Voando para'], fenda: ['🪶', 'Descendo para'] };
-  function viagem(id, de) {
+  /* passagem entre áreas: só um escurecer rápido com o nome do lugar */
+  function viagem(id) {
     var velha = app.querySelector('.viagem');
     if (velha) velha.remove();
-    var k = G.travel ? G.travel.kind(de, id) : 'trilha', tipo = VIAGEM[k] || VIAGEM.trilha;
-    var a = G.data.lore.areas[id], v = el('div', 'viagem v-' + k, null, app);
-    el('i', null, tipo[0], v);
-    el('s', null, null, v);
-    el('small', null, tipo[1], v);
+    var a = G.data.lore.areas[id], v = el('div', 'viagem', null, app);
     el('h2', null, (a && a.name) || 'um novo lugar', v);
-    setTimeout(function () { v.remove(); }, 1800);
+    setTimeout(function () { v.remove(); }, 800);
   }
 
   /* na tela aparece só o tempo do bônus ativo; a poção é usada pela Mochila */
@@ -605,7 +599,7 @@
     });
     G.bus.on('death', function () { G.sound.play('death'); });
     var mapWas = null;
-    G.bus.on('map', function (id) { if (mapWas && mapWas !== id) { G.sound.play('portal'); viagem(id, mapWas); } mapWas = id; });
+    G.bus.on('map', function (id) { if (mapWas && mapWas !== id) { viagem(id); } mapWas = id; });
     G.bus.on('levelup', function (n) {
       G.sound.play('level');
       var b = el('div', 'levelup', 'NÍVEL ' + n + '!', app);

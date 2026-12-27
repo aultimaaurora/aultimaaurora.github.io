@@ -1232,7 +1232,7 @@
     var serra = id === 'montanha' ? relevoRocha(map) : null, borda = serra ? PAD - 1 : 4;
     function terra(x, y) {
       var c = x < 0 || y < 0 || x >= map.w || y >= map.h ? map.tiles[0][0] : map.tiles[y][x];
-      return c !== '~' && c !== 'L';
+      return c !== '~' && c !== 'L' && c !== 'w' && c !== 'p';
     }
     function tile(x, y) { return x < 0 || y < 0 || x >= map.w || y >= map.h ? map.tiles[0][0] : map.tiles[y][x]; }
     var cantos = {};
@@ -1241,7 +1241,7 @@
       if (cantos[k]) return cantos[k];
       var viz = [tile(cx - 1, cy - 1), tile(cx, cy - 1), tile(cx - 1, cy), tile(cx, cy)];
       var trilha = 0, sombra = 0, terraN = 0;
-      viz.forEach(function (c) { if (c === 'd') trilha++; if (c === '#' || c === 'T' || c === 'R') sombra++; if (c !== '~' && c !== 'L') terraN++; });
+      viz.forEach(function (c) { if (c === 'd') trilha++; if (c === '#' || c === 'T' || c === 'R') sombra++; if (c !== '~' && c !== 'L' && c !== 'w' && c !== 'p') terraN++; });
       var n = ruido(cx * 0.21, cy * 0.21) * 0.75 + ruido(cx * 0.8, cy * 0.8) * 0.25;
       var c = mistura(color(th.g[0]), color(th.g[1]), Math.max(0, Math.min(1, (n - 0.5) * 2.2 + 0.5)));
       var p = trilha / 4;
@@ -1252,13 +1252,14 @@
     }
     function agua(cx, cy, lava) {
       var t = canto2(cx, cy).terra;
+      if (map.nuvens) return mistura(color('#cfe4ff'), color('#ffffff'), ruido(cx * 0.23, cy * 0.23));
       if (lava) return mistura(color('#ff5a14'), color('#ffc23a'), Math.min(1, t / 3 + ruido(cx * 0.5, cy * 0.5) * 0.3));
       return t ? mistura(color('#3fb4d8'), color('#a4ecdf'), Math.min(1, t / 3)) : mistura(color('#2486c4'), color('#35a2d6'), ruido(cx * 0.19, cy * 0.19));
     }
     /* o mar (ou o chão) continua até sumir na névoa, para não aparecer o vazio na beirada */
     if (!serra) {
       var fora = map.tiles[0][0], mar = fora === '~' || fora === 'L', yf = mar ? -0.3 : -0.06, L = 60;
-      var cf = mar ? color(fora === 'L' ? '#ff6a1c' : '#2b92cb') : tint(th.g[0], 0.72), wf = mar ? (fora === 'L' ? 2 : 1) : 0;
+      var cf = mar ? color(fora === 'L' ? '#ff6a1c' : map.nuvens ? '#dcebff' : '#2b92cb') : tint(th.g[0], 0.72), wf = mar ? (fora === 'L' ? 2 : 1) : 0;
       for (var fy = -L; fy < map.h + L; fy += 10) for (var fx2 = -L; fx2 < map.w + L; fx2 += 10)
         quad(d, [fx2, yf, fy + 10], [fx2 + 10, yf, fy + 10], [fx2 + 10, yf, fy], [fx2, yf, fy], cf, wf);
     }
@@ -1274,6 +1275,16 @@
         if (terra(x - 1, y)) quad(d, [x, -0.18, y + 1], [x, -0.18, y], [x, 0, y], [x, 0, y + 1], tint(th.g[0], 0.55));
         if (terra(x + 1, y)) quad(d, [x + 1, -0.18, y], [x + 1, -0.18, y + 1], [x + 1, 0, y + 1], [x + 1, 0, y], tint(th.g[0], 0.55));
         if (lava && r > 0.8) decor.push({ x: x + 0.5, z: y + 0.5, c: '#ff9a3c' });
+        continue;
+      }
+      if (t === 'w' || t === 'p') {
+        var fogo = map.tiles[0][0] === 'L';
+        chao(d, x, y, -0.18, [agua(x, y + 1, fogo), agua(x + 1, y + 1, fogo), agua(x + 1, y, fogo), agua(x, y, fogo)], fogo ? 2 : 1);
+        if (t === 'p') {
+          for (var tb = 0; tb < 3; tb++) box(d, x + tb / 3 + 0.02, -0.02, y, x + (tb + 1) / 3 - 0.02, 0.05, y + 1, tint((x + tb) % 2 ? '#a5784a' : '#8d6238', k));
+          if (tile(x, y - 1) !== 'p' && x % 2 === 0) box(d, x + 0.4, -0.2, y - 0.12, x + 0.6, 0.55, y + 0.08, color('#5a3c24'));
+          if (tile(x, y + 1) !== 'p' && x % 2 === 0) box(d, x + 0.4, -0.2, y + 0.92, x + 0.6, 0.32, y + 1.12, color('#5a3c24'));
+        }
         continue;
       }
       if (serra && (out || t === '#' || t === 'R')) { serra.tile(d, x, y); continue; }
@@ -1598,6 +1609,32 @@
     put(mesh.cyl, trs(z.x, 0.03, z.y, 0, 0, 0, z.r * 2, 0.01, z.r * 2), color(z.color || '#ff2d4a'), { e: 1, a: 0.34 });
     put(mesh.cyl, trs(z.x, 0.04, z.y, 0, 0, 0, z.r * 2 * k, 0.01, z.r * 2 * k), color(z.color || '#ff7a2a'), { e: 1, a: 0.6 });
   }
+  /* placa na beira da estrada */
+  function placa(x, z, fechado) {
+    var b = trs(x, 0, z);
+    P(b, 'cyl', 0, 0.55, -1.15, 0.14, 1.1, 0.14, '#6b4426');
+    P(b, 'box', 0, 1.05, -1.1, 0.95, 0.4, 0.1, '#c89458');
+    P(b, 'box', 0, 1.05, -1.04, 0.6, 0.07, 0.03, fechado ? '#8a2a2a' : '#5a3a20');
+    if (fechado) { P(b, 'box', 0, 0.42, 0, 0.14, 0.12, 1.9, '#c0392b'); P(b, 'cyl', 0, 0.22, -0.9, 0.12, 0.44, 0.12, '#6b4426'); P(b, 'cyl', 0, 0.22, 0.9, 0.12, 0.44, 0.12, '#6b4426'); }
+  }
+  /* barco (ou balão, no céu) */
+  function barco(x, z, yaw, balao) {
+    var sobe = Math.sin(clock * 2.2 + x) * 0.04, b = trs(x, sobe, z, yaw);
+    if (balao) {
+      P(b, 'box', 0, 0.12, 0, 1, 0.34, 1, '#a8743e'); P(b, 'box', 0, 0.32, 0, 1.08, 0.08, 1.08, '#6b4426');
+      for (var i = 0; i < 4; i++) P(b, 'cyl', i < 2 ? -0.48 : 0.48, 1.2, i % 2 ? 0.48 : -0.48, 0.04, 1.8, 0.04, '#5a4632');
+      P(b, 'ball', 0, 3.05, 0, 2.1, 2.2, 2.1, '#e8483a'); P(b, 'ball', 0, 3.05, 0, 2.16, 0.6, 2.16, '#ffd23f');
+      return;
+    }
+    P(b, 'box', 0, 0.05, 0, 0.9, 0.34, 1.5, '#8a4a2a');
+    P(b, 'box', -0.46, 0.27, 0, 0.1, 0.14, 1.6, '#d89a56'); P(b, 'box', 0.46, 0.27, 0, 0.1, 0.14, 1.6, '#d89a56');
+    P(b, 'cone', 0, 0.08, 1.05, 0.88, 0.65, 0.36, '#8a4a2a', { rx: Math.PI / 2 });
+    P(b, 'box', 0, 0.2, -0.8, 0.96, 0.28, 0.1, '#d89a56');
+    P(b, 'cyl', 0, 1.1, -0.55, 0.09, 2, 0.09, '#5a3a22');
+    P(b, 'cone', 0, 1.55, -0.55, 1.05, 1.15, 0.07, '#fff4e0');
+    P(b, 'box', 0, 2.18, -0.42, 0.03, 0.18, 0.3, '#e8483a');
+  }
+  function embarcado(map, x, y) { return (map.tiles[Math.floor(y)] || '').charAt(Math.floor(x)) === 'w'; }
   /* o cenário de cada tipo de caminho; o jogador entra pelo meio */
   function passagem(p, x, z, giro, fechado) {
     var b = trs(x, 0, z, giro), k = p.kind, i, bal = Math.sin(clock * 2 + x) * 0.05;
@@ -1747,7 +1784,7 @@
     /* caminhos entre os lugares */
     (map.portals || []).forEach(function (p, i) {
       if (p.secret && !s.flags[p.requiresFlag]) return;
-      var irmao = function (q) { return q && q !== p && q.to === p.to && Math.abs(q.x - p.x) + Math.abs(q.y - p.y) === 1; };
+      var irmao = function (q) { return q && q !== p && q.to === p.to && q.dest === p.dest && Math.abs(q.x - p.x) + Math.abs(q.y - p.y) === 1; };
       if (irmao(map.portals[i - 1])) return;
       var par = irmao(map.portals[i + 1]) ? map.portals[i + 1] : p;
       var x = (p.x + par.x) / 2 + 0.5, z = (p.y + par.y) / 2 + 0.5;
@@ -1755,11 +1792,12 @@
       var falta = p.need && G.travel && !G.travel.has(p.need);
       var locked = (p.minLevel && s.level < p.minLevel) || (p.requiresFlag && !s.flags[p.requiresFlag]) || falta;
       var giro = par !== p && par.x === p.x ? (p.kind === 'passarela' || p.kind === 'ponte' ? Math.PI / 2 : x > map.w / 2 ? -0.7 : 0.7) : 0;
-      passagem(p, x, z, giro, locked);
-      var area = G.data.lore.areas[p.to];
+      if (p.kind === 'gruta' || p.kind === 'escada' || p.kind === 'porta') passagem(p, x, z, giro, locked);
+      else placa(x, z, locked);
+      var area = G.data.lore.areas[p.dest || p.to];
       if (!area) return;
       if (p.lair) label('Chefe: ' + area.name, x, 2.3, z, '#ffb3bd', 13);
-      else label((locked ? '🔒 ' : '') + G.travel.NAMES[p.kind] + ' → ' + area.name, x, p.kind === 'balao' ? 3.3 : 2.2, z, '#fff0c8', 12);
+      else label((locked ? '🔒 ' : '') + (p.kind === 'placa' ? '' : G.travel.NAMES[p.kind] + ' ') + '→ ' + area.name, x, 2, z, '#fff0c8', 12);
     });
     /* baús do mapa e baús deixados por monstros */
     var TC = [['#9a5a28', '#ffe36b'], ['#2f9a52', '#9dffb0'], ['#2f6ab8', '#7ad7ff'], ['#d99a14', '#fff3a0']];
@@ -1862,13 +1900,20 @@
     heroAnim.atk = Math.max(0, heroAnim.atk - dt * 4);
     var acting = away || (stage.actors || []).some(function (a) { return a.sword; });
     if (!acting) {
-      shadow(s.x, s.y, 0.34);
-      human(trs(s.x, 0, s.y, heroAnim.yaw), look(s.hero), heroAnim.w, heroAnim.atk);
+      var noBarco = embarcado(map, s.x, s.y);
+      if (noBarco) {
+        barco(s.x, s.y, heroAnim.yaw, map.nuvens);
+        if (moved > 0.002 && Math.random() < dt * 14) spark(s.x - Math.sin(heroAnim.yaw), 0, s.y - Math.cos(heroAnim.yaw), '#ffffff', 2, 0.5, 0.18, 0.5, 0.5);
+      } else shadow(s.x, s.y, 0.34);
+      human(trs(s.x, noBarco ? (map.nuvens ? 0.3 : 0.2) : 0, s.y, heroAnim.yaw), look(s.hero), noBarco ? 0 : heroAnim.w, heroAnim.atk);
+      /* barcos atracados no porto */
+      if (map.boats && !noBarco) map.boats.forEach(function (q, i) { barco(q[0] + 0.5, q[1] - 0.0 + 1.5, i ? -Math.PI / 2 : Math.PI / 2, map.nuvens); });
       label(s.name, s.x, 1.85, s.y, '#fff');
     }
     (stage.actors || []).forEach(actor);
     /* squad de pets */
     ((!stage.actors && G.pets && G.pets.bodies) || []).forEach(function (pet, i) {
+      if (embarcado(map, s.x, s.y)) return;
       if (!petModel(pet.id)) return;
       var antes = walkers.get(pet), andou = antes ? Math.hypot(pet.x - antes.x, pet.y - antes.z) : 0;
       var pa = anim(pet, pet.x, pet.y, dt);
@@ -1982,7 +2027,7 @@
       miniId = s.mapId;
       mini = document.createElement('canvas'); mini.width = map.w * k; mini.height = map.h * k;
       var m = mini.getContext('2d'), th = THEME[map.theme || s.mapId] || THEME.vila;
-      var col = { '#': '#3a3444', T: '#1f5a2c', R: '#77707f', '~': '#2f8fd0', L: '#ff6a1c', d: th.path };
+      var col = { '#': '#3a3444', T: '#1f5a2c', R: '#77707f', '~': '#2f8fd0', w: map.nuvens ? '#dcebff' : '#3aa0dc', p: '#a5784a', L: '#ff6a1c', d: th.path };
       for (var y = 0; y < map.h; y++) for (var x = 0; x < map.w; x++) { m.fillStyle = col[map.tiles[y][x]] || th.g[0]; m.fillRect(x * k, y * k, k, k); }
     }
     var vw = ov.clientWidth, sc = vw > ov.clientHeight && ov.clientHeight < 600 ? 0.72 : Math.min(1.15, vw / 700 + 0.25), w = mini.width * sc, h = mini.height * sc;

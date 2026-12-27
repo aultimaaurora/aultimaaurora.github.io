@@ -98,7 +98,7 @@
       if (c[0] === sx && c[1] === sy) break;
       [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(function (d) {
         var x = c[0] + d[0], y = c[1] + d[1], k = x + ',' + y;
-        if (!prev[k] && ((x === sx && y === sy) || '.,d'.indexOf((map.tiles[y] || '').charAt(x)) >= 0 && (map.tiles[y] || '').charAt(x))) { prev[k] = c; queue.push([x, y]); }
+        if (!prev[k] && ((x === sx && y === sy) || '.,dpw'.indexOf((map.tiles[y] || '').charAt(x)) >= 0 && (map.tiles[y] || '').charAt(x))) { prev[k] = c; queue.push([x, y]); }
       });
     }
     var out = [], at = [sx, sy];

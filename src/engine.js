@@ -5,7 +5,7 @@
   var G = window.G;
   var SPEED = 4.8;            // tiles por segundo
   var R = 0.3;              // meia largura do jogador, em tiles
-  var WALK = { '.': true, ',': true, 'd': true };
+  var WALK = { '.': true, ',': true, 'd': true, 'p': true, 'w': true };
   
   var raf = 0, running = false, paused = false;
   var last = 0, clock = 0, saveTimer = 0, attackTimer = 0;
@@ -244,7 +244,7 @@
     if (!len) return;
     s.facing = { x: dx / len, y: dy / len };
     if (len > 1) { dx /= len; dy /= len; }
-    var step = SPEED * (s.speed || 1) * dt;
+    var step = SPEED * (s.speed || 1) * dt * (tileAt(curMap(), Math.floor(s.x), Math.floor(s.y)) === 'w' ? 1.5 : 1);
     if (fits(s.x + dx * step, s.y)) s.x += dx * step;
     if (fits(s.x, s.y + dy * step)) s.y += dy * step;
   }
