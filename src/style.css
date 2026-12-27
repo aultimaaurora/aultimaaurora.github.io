@@ -455,3 +455,5 @@ html,body{overflow:hidden}
 .ficha strong{font-size:20px;color:#ffe36b;text-shadow:0 2px 0 #7a3a10}
 .layer .card.bicho h3{color:#ffe36b}.layer .card.bicho.oculto{opacity:.45}.layer .bicho .estrelas{color:#ffb52e;font-size:18px;letter-spacing:4px;margin:2px 0}
 .layer[data-p="bestiario"]>.body{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;align-content:start}.layer[data-p="bestiario"]>.body>.gold{grid-column:1/-1}
+.layer[data-p="contratos"]>.body{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;align-content:start;max-width:960px}.layer[data-p="contratos"]>.body>.gold{grid-column:1/-1}
+.layer .card.contrato{text-align:center}.layer .card.contrato h3{color:#ffe36b}.contrato .barra{height:10px;border-radius:6px;background:#0008;overflow:hidden;margin:6px 0}.contrato .barra i{display:block;height:100%;background:linear-gradient(90deg,#ffb52e,#ffe36b)}

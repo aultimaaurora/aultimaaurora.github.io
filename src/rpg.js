@@ -61,7 +61,7 @@
     G.sound.play('mission');
     setTimeout(function () { faixa(ESTRELAS[i].toUpperCase() + ' DE ' + d.name.toUpperCase(), '+' + ouro + ' de ouro e XP bônus', 'regiao'); }, 500);
   });
-  G.rpg = { init: function () { G.ui.addPanel('bestiario', '📖 Bestiário', function (c) {
+  G.rpg = { init: function () { G.ui.addPanel('contratos', '📜 Contratos', painelContratos); G.ui.addPanel('bestiario', '📖 Bestiário', function (c) {
     var s = G.state, vistos = s.bestiario || {}, todos = Object.keys(G.data.monsters);
     var achados = todos.filter(function (id) { return vistos[id]; });
     c.textContent = '';
@@ -76,6 +76,48 @@
       if (!d.boss) el('p', 'estrelas', '★★★'.slice(0, feitas) + '☆☆☆'.slice(0, 3 - feitas), card);
     });
   }); } };
+
+  /* contratos do dia: três tarefas que mudam à meia-noite */
+  function hoje() { var d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
+  var TIPOS = { caca: ['⚔️', 'Caçada', 'Derrote {n} monstros'], combo: ['🔥', 'Sequência', 'Derrote {n} monstros sem parar (menos de 6s entre um e outro)'], chefe: ['👑', 'Desafio', 'Faça {n} ataques com poder ou arma'] };
+  function contratos() {
+    var s = G.state;
+    if (!s.contratos || s.contratos.dia !== hoje()) {
+      var n = new Date().getDate();
+      s.contratos = { dia: hoje(), lista: [{ t: 'caca', n: 15 + (n % 3) * 5, f: 0 }, { t: 'combo', n: 4 + n % 3, f: 0 }, { t: 'chefe', n: 40 + (n % 4) * 10, f: 0 }] };
+    }
+    return s.contratos.lista;
+  }
+  function andar(tipo, valor, maximo) {
+    if (!G.state) return;
+    contratos().forEach(function (q) {
+      if (q.t !== tipo || q.f >= q.n) return;
+      q.f = Math.min(q.n, maximo ? Math.max(q.f, valor) : q.f + valor);
+      if (q.f === q.n) { G.sound.play('mission'); faixa('CONTRATO CUMPRIDO', 'Pegue o prêmio no menu, em Contratos', 'regiao'); }
+    });
+  }
+  G.bus.on('kill', function (k) { if (!k.semPremio) { andar('caca', 1); andar('combo', seguidas, true); } });
+  G.bus.on('cast', function (e) { if (e.x == null) andar('chefe', 1); });
+  function painelContratos(c) {
+    var s = G.state;
+    c.textContent = '';
+    el('div', 'card gold', '📜 Contratos de hoje. Amanhã chegam outros.', c);
+    contratos().forEach(function (q) {
+      var tp = TIPOS[q.t], ouro = 80 + s.level * 12, xp = 30 + s.level * 8;
+      var card = el('div', 'card contrato', null, c);
+      el('h3', null, tp[0] + ' ' + tp[1], card);
+      el('p', null, tp[2].replace('{n}', q.n), card);
+      var barra = el('div', 'barra', null, card);
+      el('i', null, null, barra).style.width = Math.round(q.f / q.n * 100) + '%';
+      el('p', null, q.f + ' / ' + q.n + ' · 🪙 ' + ouro + ' · ' + xp + ' XP', card);
+      var b = el('button', 'btn', q.pago ? 'Recebido ✔' : 'Receber', card);
+      b.disabled = q.pago || q.f < q.n;
+      b.onclick = function () {
+        if (q.pago || q.f < q.n) return;
+        q.pago = true; premio(ouro); G.prog.addXp(xp); G.sound.play('chest'); G.save(); painelContratos(c);
+      };
+    });
+  }
 
   /* tutorial: só para quem está começando */
   var PASSOS = [
