@@ -1191,6 +1191,17 @@
     var houses = map.houses.map(function (h, i) { return h.concat(ROOFS[i % ROOFS.length]); });
     function house(x, y) { return houses.some(function (h) { return x >= h[0] && x < h[0] + h[2] && y >= h[1] && y < h[1] + h[3]; }); }
     var serra = id === 'montanha' ? relevoRocha(map) : null, borda = serra ? PAD - 1 : 4;
+    function terra(x, y) {
+      var c = x < 0 || y < 0 || x >= map.w || y >= map.h ? map.tiles[0][0] : map.tiles[y][x];
+      return c !== '~' && c !== 'L';
+    }
+    /* o mar (ou o chão) continua até sumir na névoa, para não aparecer o vazio na beirada */
+    if (!serra) {
+      var fora = map.tiles[0][0], mar = fora === '~' || fora === 'L', yf = mar ? -0.3 : -0.06, L = 60;
+      var cf = mar ? color(fora === 'L' ? '#ff6a1c' : '#35a7e0') : tint(th.g[0], 0.72), wf = mar ? (fora === 'L' ? 2 : 1) : 0;
+      for (var fy = -L; fy < map.h + L; fy += 10) for (var fx2 = -L; fx2 < map.w + L; fx2 += 10)
+        quad(d, [fx2, yf, fy + 10], [fx2 + 10, yf, fy + 10], [fx2 + 10, yf, fy], [fx2, yf, fy], cf, wf);
+    }
     for (var y = -borda; y < map.h + borda; y++) for (var x = -borda; x < map.w + borda; x++) {
       var out = x < 0 || y < 0 || x >= map.w || y >= map.h;
       var t = out ? map.tiles[0][0] : map.tiles[y][x], r = rnd(x, y), k = 0.975 + r * 0.05;
@@ -1198,8 +1209,11 @@
       if (t === '~' || t === 'L') {
         var lava = t === 'L';
         quad(d, [x, -0.18, y + 1], [x + 1, -0.18, y + 1], [x + 1, -0.18, y], [x, -0.18, y], color(lava ? '#ff6a1c' : '#35a7e0'), lava ? 2 : 1);
-        box(d, x, -0.5, y - 0.001, x + 1, -0.3, y + 0.001, tint(th.g[0], 0.55));
-        quad(d, [x, -0.18, y], [x + 1, -0.18, y], [x + 1, 0, y], [x, 0, y], tint(th.g[0], 0.6));
+        /* barranco só onde a água encosta na terra (senão a água ficava riscada) */
+        if (terra(x, y - 1)) quad(d, [x, -0.18, y], [x + 1, -0.18, y], [x + 1, 0, y], [x, 0, y], tint(th.g[0], 0.6));
+        if (terra(x, y + 1)) quad(d, [x + 1, -0.18, y + 1], [x, -0.18, y + 1], [x, 0, y + 1], [x + 1, 0, y + 1], tint(th.g[0], 0.6));
+        if (terra(x - 1, y)) quad(d, [x, -0.18, y + 1], [x, -0.18, y], [x, 0, y], [x, 0, y + 1], tint(th.g[0], 0.55));
+        if (terra(x + 1, y)) quad(d, [x + 1, -0.18, y], [x + 1, -0.18, y + 1], [x + 1, 0, y + 1], [x + 1, 0, y], tint(th.g[0], 0.55));
         if (lava && r > 0.8) decor.push({ x: x + 0.5, z: y + 0.5, c: '#ff9a3c' });
         continue;
       }
