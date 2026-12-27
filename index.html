@@ -459,7 +459,7 @@ background:radial-gradient(circle,#3a2180 0,#160b38 45%,#07030f 100%);animation:
 </style>
 <div id="app"></div>
 <script src="firebase-config.js"></script>
-<script>window.APP_VERSION = 'c04eba9d5eda';</script>
+<script>window.APP_VERSION = 'e58bb7242e9c';</script>
 <script>if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' });</script>
 <script>
 /* core.js: espaco global G, barramento de eventos, estado e salvamento */
@@ -2116,7 +2116,7 @@ background:radial-gradient(circle,#3a2180 0,#160b38 45%,#07030f 100%);animation:
         if (F('mt_b' + i)) return;
         h.set('mt_b' + i);
         G.sound.play('mission');
-        h.around(['cabra', 'aguia', 'troll'][i], G.state.x, G.state.y, 3);
+        h.around(['cabra', 'aguia', 'troll'][i], G.state.x, G.state.y, 3, 'farol_' + i);
         if (count('mt_b', 3) === 3) { h.set('key_roc'); h.pay(2000, 4000); h.say('O pico se abre', ['Os três faróis brilham. O portal vermelho do Pico do Trovão apareceu. O Roc está esperando.']); }
         else h.toast('Farol ' + count('mt_b', 3) + ' de 3 aceso. Defenda-se!');
       } }));
@@ -5187,7 +5187,7 @@ background:radial-gradient(circle,#3a2180 0,#160b38 45%,#07030f 100%);animation:
     s.kills = s.kills || {};
     s.kills[e.id] = (s.kills[e.id] || 0) + 1;
     ring(e.x, e.y, 0.8, '#ffffff');
-    emit('kill', { id: e.id, xp: num(d.xp, 0), x: e.x, y: e.y, boss: e.boss, elite: e.elite });
+    emit('kill', { id: e.id, xp: num(d.xp, 0), x: e.x, y: e.y, boss: e.boss, elite: e.elite, semPremio: e.semPremio });
 
     var mult = G.shop && G.shop.goldMult ? num(G.shop.goldMult(), 1) : 1;
     var gold = Math.round(num(d.gold, 0) * 0.4 * mult * (1 + num(s.luck, 0)));
@@ -5612,7 +5612,7 @@ background:radial-gradient(circle,#3a2180 0,#160b38 45%,#07030f 100%);animation:
   if (G.chapters) G.chapters.list.forEach(function (c, i) { c.mobs.forEach(function (m) { DROPS[m[0]] = [4, 9, 5 + i * 0.5, 1.5 + i * 0.3]; }); });
   G.bus.on('kill', function (e) {
     if (e.elite) G.state.stats.elites = (G.state.stats.elites || 0) + 1;
-    var tier = chestFor(e);
+    var tier = e.semPremio ? -1 : chestFor(e);
     if (tier >= 0) drops.push({ x: e.x, y: e.y, tier: tier, age: 0 });
   });
   G.bus.on('map', function () { drops.length = 0; });
@@ -8427,11 +8427,17 @@ background:radial-gradient(circle,#3a2180 0,#160b38 45%,#07030f 100%);animation:
     e.temp = true;
     return e;
   }
-  function around(id, cx, cy, n) {
+  /* inimigos chamados por pedras, faróis e sinos só dão XP, ouro e itens na primeira vez de cada um.
+     Sem chave (nota errada, lacaios de chefe) nunca dão nada. */
+  function around(id, cx, cy, n, key) {
+    var s = S(), premio = !!key && !F('pago_' + key);
+    if (premio) { s.flags = s.flags || {}; s.flags['pago_' + key] = true; }
     var made = 0, tries = 0;
     while (made < n && tries++ < 200) {
       var a = Math.random() * 6.28, r = 3 + Math.random() * 3, x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r;
-      if (G.engine.walkable(x, y)) { foe(id, x, y); made++; }
+      if (G.engine.walkable(x, y)) {
+        var e = foe(id, x, y, premio ? null : { xp: 0, gold: 0, drops: [] }); e.semPremio = !premio; made++;
+      }
     }
   }
   function temps() { return G.combat.enemies.filter(function (e) { return e.temp; }).length; }
@@ -8497,7 +8503,7 @@ background:radial-gradient(circle,#3a2180 0,#160b38 45%,#07030f 100%);animation:
       if (run.wave === run.waves.length) { var done = run.done; run = null; done(); return; }
       var w = run.waves[run.wave++];
       toast('Onda ' + run.wave + ' de ' + run.waves.length + '!'); G.sound.play('boss');
-      w.forEach(function (g) { around(g[0], c.x + 0.5, c.y + 0.5, g[1]); });
+      w.forEach(function (g, i) { around(g[0], c.x + 0.5, c.y + 0.5, g[1], 'onda_' + run.map + '_' + run.wave + '_' + i); });
       run.t = 2;
     }
   }
@@ -8543,7 +8549,7 @@ background:radial-gradient(circle,#3a2180 0,#160b38 45%,#07030f 100%);animation:
       return obj('torre', p[0], p[1], { type: 'brazier', label: 'Braseiro', on: F('key_morvan') || fires[i], use: function () {
         if (F('key_morvan') || fires[i]) return;
         if (fireT <= 0) { fireT = 75; fireMap = 'torre'; toast('Acenda os 4 braseiros em 75 segundos!'); }
-        fires[i] = true; G.sound.play('mission'); around('sombra', S().x, S().y, 2);
+        fires[i] = true; G.sound.play('mission'); around('sombra', S().x, S().y, 2, 'braseiro_' + i);
         if (fires.filter(Boolean).length === 4) { fireT = 0; set('key_morvan'); pay(1500, 5000); say('A luz vence a sombra', ['Os quatro braseiros ardem. A barreira de Morvan se apaga.', 'O topo da torre está aberto.']); }
       } });
     });
@@ -8566,7 +8572,7 @@ background:radial-gradient(circle,#3a2180 0,#160b38 45%,#07030f 100%);animation:
       return obj('pantano', MOON[i][0], MOON[i][1], { type: 'moon', size: n, label: 'Pedra da lua', on: F('a2_moon') || n <= moon, use: function () {
         if (F('a2_moon')) return;
         if (n === moon + 1) {
-          moon = n; G.sound.play('mission'); around('sombra', S().x, S().y, 2);
+          moon = n; G.sound.play('mission'); around('sombra', S().x, S().y, 2, 'lua_' + n);
           if (moon === 5) { set('a2_moon'); pay(2000, 6000); say('As pedras se acendem', ['A lua responde com um brilho frio. Volte para a vila: Lia está assustada.']); }
           else toast('Pedra ' + moon + ' de 5.');
         } else { moon = 0; toast('Fora de ordem! Do menor para o maior.'); around('sombra', S().x, S().y, 4); }
@@ -8662,7 +8668,7 @@ background:radial-gradient(circle,#3a2180 0,#160b38 45%,#07030f 100%);animation:
       if (t.type === 'order') [3, 1, 5, 2, 4].forEach(function (n, i) {
         list.push(obj(map, TASK_AT[i][0], TASK_AT[i][1], { type: t.obj, size: n, label: t.label, on: n <= (step2[c.n] || 0), use: function () {
           if (n === (step2[c.n] || 0) + 1) {
-            step2[c.n] = n; G.sound.play('mission'); around(c.mobs[n % 3][0], S().x, S().y, 2);
+            step2[c.n] = n; G.sound.play('mission'); around(c.mobs[n % 3][0], S().x, S().y, 2, 'nota_' + c.n + '_' + n);
             if (n === 5) chapterDone(c); else toast('Nota ' + n + ' de 5.');
           } else { step2[c.n] = 0; toast('Nota errada! Do menor para o maior.'); around(c.mobs[0][0], S().x, S().y, 3); }
         } }));
@@ -8671,7 +8677,7 @@ background:radial-gradient(circle,#3a2180 0,#160b38 45%,#07030f 100%);animation:
         list.push(obj(map, p[0], p[1], { type: t.obj, label: t.label, on: fires[i], use: function () {
           if (fires[i]) return;
           if (fireT <= 0) { fireT = 90; fireMap = map; toast('Toque os 4 em 90 segundos!'); }
-          fires[i] = true; G.sound.play('mission'); around(c.mobs[i % 3][0], S().x, S().y, 2);
+          fires[i] = true; G.sound.play('mission'); around(c.mobs[i % 3][0], S().x, S().y, 2, 'tempo_' + c.n + '_' + i);
           if (fires.filter(Boolean).length === 4) { fireT = 0; fires = []; chapterDone(c); }
         } }));
       });

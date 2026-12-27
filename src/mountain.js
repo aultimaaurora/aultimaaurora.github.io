@@ -84,7 +84,7 @@
         if (F('mt_b' + i)) return;
         h.set('mt_b' + i);
         G.sound.play('mission');
-        h.around(['cabra', 'aguia', 'troll'][i], G.state.x, G.state.y, 3);
+        h.around(['cabra', 'aguia', 'troll'][i], G.state.x, G.state.y, 3, 'farol_' + i);
         if (count('mt_b', 3) === 3) { h.set('key_roc'); h.pay(2000, 4000); h.say('O pico se abre', ['Os três faróis brilham. O portal vermelho do Pico do Trovão apareceu. O Roc está esperando.']); }
         else h.toast('Farol ' + count('mt_b', 3) + ' de 3 aceso. Defenda-se!');
       } }));

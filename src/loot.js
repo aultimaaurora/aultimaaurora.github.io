@@ -50,7 +50,7 @@
   if (G.chapters) G.chapters.list.forEach(function (c, i) { c.mobs.forEach(function (m) { DROPS[m[0]] = [4, 9, 5 + i * 0.5, 1.5 + i * 0.3]; }); });
   G.bus.on('kill', function (e) {
     if (e.elite) G.state.stats.elites = (G.state.stats.elites || 0) + 1;
-    var tier = chestFor(e);
+    var tier = e.semPremio ? -1 : chestFor(e);
     if (tier >= 0) drops.push({ x: e.x, y: e.y, tier: tier, age: 0 });
   });
   G.bus.on('map', function () { drops.length = 0; });

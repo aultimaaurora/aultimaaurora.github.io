@@ -205,7 +205,7 @@
     s.kills = s.kills || {};
     s.kills[e.id] = (s.kills[e.id] || 0) + 1;
     ring(e.x, e.y, 0.8, '#ffffff');
-    emit('kill', { id: e.id, xp: num(d.xp, 0), x: e.x, y: e.y, boss: e.boss, elite: e.elite });
+    emit('kill', { id: e.id, xp: num(d.xp, 0), x: e.x, y: e.y, boss: e.boss, elite: e.elite, semPremio: e.semPremio });
 
     var mult = G.shop && G.shop.goldMult ? num(G.shop.goldMult(), 1) : 1;
     var gold = Math.round(num(d.gold, 0) * 0.4 * mult * (1 + num(s.luck, 0)));
