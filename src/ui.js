@@ -151,6 +151,7 @@
     if (panels[id]) return;
     panels[id] = { label: label, render: render };
     var mb = btn('', function () { menu.hidden = true; openPanel(id); }, menu), cut = label.indexOf(' ');
+    mb.dataset.m = id;
     el('span', null, label.slice(0, cut), mb);
     el('small', null, label.slice(cut + 1), mb);
   }
@@ -264,7 +265,12 @@
       if (falta > 0) el('p', 'hint', 'Ativa: faltam ' + Math.floor(falta / 60) + ':' + ('0' + Math.floor(falta % 60)).slice(-2), card);
       if (it.heal || it.mana || it.buff) btn('Usar', function () { G.prog.useItem(id); bag(c); refresh(); }, card);
     });
-    if (!any) el('div', 'card', 'Sua mochila está vazia.', c);
+    if (!any) {
+      var vazio = el('div', 'card vazio', null, c);
+      el('span', null, '🎒', vazio); el('h3', null, 'Sua mochila está vazia', vazio);
+      el('p', null, 'Compre poções na loja ou abra baús pelo caminho.', vazio);
+      btn('🛒 Ir à loja', function () { closePanel(); openPanel('loja'); }, vazio);
+    }
   }
 
   function quests(c) {
@@ -626,6 +632,8 @@
     open.setAttribute('aria-label', 'Menu');
     menu = el('nav', 'menu', null, app);
     menu.hidden = true;
+    /* separadores: a ordem de cada botão no menu vem do style.css */
+    [['h1', '🗡️ Herói'], ['h2', '🗺️ Aventura'], ['h3', '💬 Online']].forEach(function (s) { el('div', 'secao ' + s[0], s[1], menu); });
     toasts = el('div', 'toasts', null, app);
     // botão de fechar fica sempre no fim do menu
     var fechar = btn('✕ Voltar ao jogo', function () { menu.hidden = true; G.engine.resume(); }, menu, 'btn close');
@@ -637,7 +645,8 @@
     addPanel('jornada', '🎯 Jornada', G.journey.panel);
     addPanel('missoes', '📜 Missões', quests);
     addPanel('mapa', '🗺️ Mapa', travel);
-    btn('👑 Visual', function () { menu.hidden = true; G.engine.stop(); creator(function () { G.save(); play(); }); }, menu, 'btn');
+    var vis = btn('', function () { menu.hidden = true; G.engine.stop(); creator(function () { G.save(); play(); }); }, menu, 'btn');
+    vis.dataset.m = 'visual'; el('span', null, '👑', vis); el('small', null, 'Visual', vis);
     addPanel('pets', '🐾 Pets', function (c) { G.petPanel(c); });
     addPanel('poderes', '✨ Poderes', powers);
     addPanel('loja', '🛒 Loja', function (c) { G.shop.render(c); });

@@ -471,10 +471,35 @@ html,body{overflow:hidden}
 .layer[data-p="bestiario"]>.body{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;align-content:start}.layer[data-p="bestiario"]>.body>.gold{grid-column:1/-1}
 .layer[data-p="contratos"]>.body{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;align-content:start;max-width:960px}.layer[data-p="contratos"]>.body>.gold{grid-column:1/-1}
 .layer .card.contrato{text-align:center}.layer .card.contrato h3{color:#ffe36b}.contrato .barra{height:10px;border-radius:6px;background:#0008;overflow:hidden;margin:6px 0}.contrato .barra i{display:block;height:100%;background:linear-gradient(90deg,#ffb52e,#ffe36b)}
+
+/* menu em seções, cada uma com sua cor */
+#app .menu{grid-template-columns:repeat(7,1fr);width:min(620px,calc(100% - 20px));gap:6px;padding:10px 12px}
+.menu::before{display:none}
+.menu .secao{grid-column:1/-1;display:flex;align-items:center;gap:6px;font-size:11px;font-weight:900;letter-spacing:3px;text-transform:uppercase;color:var(--gold)}
+.menu .secao::after{content:'';flex:1;height:2px;margin-left:4px;background:linear-gradient(90deg,var(--gold2),transparent)}
+#app .menu .btn{--a:#c2554a;--b:#6d2532;--c:#ffb09a;min-height:54px;min-width:0;background:linear-gradient(var(--a),var(--b));border:2px solid var(--c);border-radius:14px;box-shadow:0 3px 0 #0007,inset 0 0 10px #0004}
+#app .menu .btn span{font-size:25px;filter:drop-shadow(0 2px 1px #0008)}
+#app .menu .btn small{font-size:10px;text-shadow:0 1px 2px #000b}
+.menu [data-m]{order:250}
+.menu .h1{order:0}.menu [data-m="mochila"]{order:1}.menu [data-m="equip"]{order:2}.menu [data-m="atributos"]{order:3}.menu [data-m="classes"]{order:4}.menu [data-m="poderes"]{order:5}.menu [data-m="pets"]{order:6}.menu [data-m="visual"]{order:7}
+.menu .h2{order:100}.menu [data-m="jornada"]{order:101}.menu [data-m="missoes"]{order:102}.menu [data-m="contratos"]{order:103}.menu [data-m="mapa"]{order:104}.menu [data-m="bestiario"]{order:105}.menu [data-m="baus"]{order:106}.menu [data-m="loja"]{order:107}
+.menu .h3{order:200}.menu [data-m="chat"]{order:201}.menu [data-m="cla"]{order:202}.menu [data-m="rank"]{order:203}.menu [data-m="arena"]{order:204}.menu [data-m="sala"]{order:205}.menu [data-m="mercado"]{order:206}.menu [data-m="correio"]{order:207}
+.menu [data-m="ajuda"]{order:300}
+#app .menu [data-m="jornada"],#app .menu [data-m="missoes"],#app .menu [data-m="contratos"],#app .menu [data-m="mapa"],#app .menu [data-m="bestiario"],#app .menu [data-m="baus"],#app .menu [data-m="loja"]{--a:#2f9a6a;--b:#14503f;--c:#8ff0c0}
+#app .menu [data-m="chat"],#app .menu [data-m="cla"],#app .menu [data-m="rank"],#app .menu [data-m="arena"],#app .menu [data-m="sala"],#app .menu [data-m="mercado"],#app .menu [data-m="correio"],#app .menu [data-m="cla"],#app .menu [data-m="rank"]{--a:#3f78d8;--b:#1f3578;--c:#a8ccff}
+#app .menu [data-m="ajuda"]{--a:#6a5a9a;--b:#332a58;--c:#c0b0f0}
+#app .menu .close{order:999;grid-column:span 6;min-height:40px;aspect-ratio:auto;flex-direction:row;background:linear-gradient(#ff7a7a,#b82a48);border-color:#ffc0c0}
+@media (orientation:portrait){#app .menu{grid-template-columns:repeat(4,1fr)}#app .menu .close{grid-column:1/-1}}
+/* telas: moldura de RPG */
+#app .layer:not(.title){background:repeating-linear-gradient(45deg,#ffffff05 0 2px,transparent 2px 14px),radial-gradient(circle at 50% 0,#3b2a78,#150f2e 60%,#0b0818)}
+#app .layer:not(.title)>header{background:linear-gradient(#4a3590,#251a58);border-bottom:3px solid var(--gold2);box-shadow:0 2px 0 #5a3a10,0 8px 18px #0008,inset 0 1px 0 #ffffff30}
+#app .layer:not(.title)>header strong{text-shadow:0 2px 0 #5a3a10,0 0 14px #ffb52e66;letter-spacing:.5px}
+#app .card.gear{border-top-width:6px}
+.layer .card.vazio{text-align:center;max-width:420px;margin:16px auto;width:100%}.vazio span{font-size:54px;line-height:1.2;display:block}.vazio span svg{width:64px;height:64px}
 </style>
 <div id="app"></div>
 <script src="firebase-config.js"></script>
-<script>window.APP_VERSION = 'd177a71d0a7f';</script>
+<script>window.APP_VERSION = 'a00a5f012939';</script>
 <script>if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' });</script>
 <script>
 /* core.js: espaco global G, barramento de eventos, estado e salvamento */
@@ -7024,6 +7049,7 @@ html,body{overflow:hidden}
     if (panels[id]) return;
     panels[id] = { label: label, render: render };
     var mb = btn('', function () { menu.hidden = true; openPanel(id); }, menu), cut = label.indexOf(' ');
+    mb.dataset.m = id;
     el('span', null, label.slice(0, cut), mb);
     el('small', null, label.slice(cut + 1), mb);
   }
@@ -7137,7 +7163,12 @@ html,body{overflow:hidden}
       if (falta > 0) el('p', 'hint', 'Ativa: faltam ' + Math.floor(falta / 60) + ':' + ('0' + Math.floor(falta % 60)).slice(-2), card);
       if (it.heal || it.mana || it.buff) btn('Usar', function () { G.prog.useItem(id); bag(c); refresh(); }, card);
     });
-    if (!any) el('div', 'card', 'Sua mochila está vazia.', c);
+    if (!any) {
+      var vazio = el('div', 'card vazio', null, c);
+      el('span', null, '🎒', vazio); el('h3', null, 'Sua mochila está vazia', vazio);
+      el('p', null, 'Compre poções na loja ou abra baús pelo caminho.', vazio);
+      btn('🛒 Ir à loja', function () { closePanel(); openPanel('loja'); }, vazio);
+    }
   }
 
   function quests(c) {
@@ -7499,6 +7530,8 @@ html,body{overflow:hidden}
     open.setAttribute('aria-label', 'Menu');
     menu = el('nav', 'menu', null, app);
     menu.hidden = true;
+    /* separadores: a ordem de cada botão no menu vem do style.css */
+    [['h1', '🗡️ Herói'], ['h2', '🗺️ Aventura'], ['h3', '💬 Online']].forEach(function (s) { el('div', 'secao ' + s[0], s[1], menu); });
     toasts = el('div', 'toasts', null, app);
     // botão de fechar fica sempre no fim do menu
     var fechar = btn('✕ Voltar ao jogo', function () { menu.hidden = true; G.engine.resume(); }, menu, 'btn close');
@@ -7510,7 +7543,8 @@ html,body{overflow:hidden}
     addPanel('jornada', '🎯 Jornada', G.journey.panel);
     addPanel('missoes', '📜 Missões', quests);
     addPanel('mapa', '🗺️ Mapa', travel);
-    btn('👑 Visual', function () { menu.hidden = true; G.engine.stop(); creator(function () { G.save(); play(); }); }, menu, 'btn');
+    var vis = btn('', function () { menu.hidden = true; G.engine.stop(); creator(function () { G.save(); play(); }); }, menu, 'btn');
+    vis.dataset.m = 'visual'; el('span', null, '👑', vis); el('small', null, 'Visual', vis);
     addPanel('pets', '🐾 Pets', function (c) { G.petPanel(c); });
     addPanel('poderes', '✨ Poderes', powers);
     addPanel('loja', '🛒 Loja', function (c) { G.shop.render(c); });
