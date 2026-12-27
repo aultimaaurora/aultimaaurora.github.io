@@ -14,7 +14,7 @@ fs.writeFileSync('index.html', `<!doctype html>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta property="og:title" content="A Última Aurora">
 <meta property="og:description" content="Aventura 3D no navegador: pets, missões, chefes e baús.">
-<meta property="og:image" content="https://pvalente222.github.io/aventura/cover.jpg">
+<meta property="og:image" content="https://aultimaaurora.github.io/cover.jpg">
 <title>A Última Aurora</title>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.png">

@@ -2,6 +2,6 @@
 
 Aventura 3D no navegador, em português.
 
-**Jogar:** https://pvalente222.github.io/aventura/
+**Jogar:** https://aultimaaurora.github.io/
 
 Código em `src/`. Para gerar o `index.html`: `node build.js`.
