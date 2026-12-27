@@ -170,14 +170,14 @@
     'C=c;P=q.xyz;W=w;gl_Position=vp*q;}';
   var FS = 'precision mediump float;varying vec3 N,C,P;varying float W;uniform vec3 col,fog,sun,sky,eye,hero;uniform float alpha,glow,t,far;' +
     'void main(){vec3 n=normalize(N);vec3 base=C*col;float d=max(dot(n,normalize(vec3(-.4,.85,.35))),0.);' +
-    'float nuv=sin(P.x*.23+t*.22)*sin(P.z*.31-t*.16)+.6*sin((P.x-P.z)*.13+t*.11);d*=1.-.5*smoothstep(.25,1.1,nuv);' +
+    'float nuv=sin(P.x*.23+t*.22)*sin(P.z*.31-t*.16)+.6*sin((P.x-P.z)*.13+t*.11);d*=1.-.22*smoothstep(.35,1.1,nuv);' +
     'base*=1.+step(.9,n.y)*.09*sin(P.x*1.7+sin(P.z*1.3)*2.)*sin(P.z*1.9+sin(P.x*.9)*2.);' +
-    'vec3 l=mix(sky*.55,sky,n.y*.5+.5)+sun*d*vec3(1.02,.96,.86);float hd=distance(P,hero);l+=vec3(.35,.25,.12)*max(0.,1.-hd/4.5);' +
+    'vec3 l=mix(sky*.55,sky,n.y*.5+.5)+sun*d*vec3(1.02,.96,.86);float hd=distance(P,hero);l+=vec3(.14,.1,.05)*max(0.,1.-hd/3.5);' +
     'if(W>.5){base+=pow(max(0.,sin(P.x*3.+t*2.)*sin(P.z*3.-t*1.5)),6.)*.35;float o=1.-abs(sin(P.z*2.1+sin(P.x*1.1+t*.9)*1.3-t*.7));base+=vec3(.5,.75,.8)*pow(o,14.)*.22*(.5+.5*sin(P.x*.6-t*.5));}' +
     'vec3 v=normalize(eye-P);float side=1.-step(.9,n.y);base*=1.-.26*side*(1.-smoothstep(0.,.75,P.y))*step(-.01,P.y);l+=sky*pow(1.-max(dot(n,v),0.),3.)*.55*side;'+
     'vec3 lit=base*l+vec3(pow(max(dot(n,normalize(v+vec3(-.4,.85,.35))),0.),24.))*.14*side;'+
     'lit*=mix(vec3(.92,.95,1.1),vec3(1.07,1.01,.92),smoothstep(0.,.8,d))*.94;'+
-    'float g=dot(lit,vec3(.3,.6,.1));lit=mix(vec3(g),lit,1.06);lit=mix(lit,lit*lit*(3.-2.*lit),.16*step(g,1.));lit=min(lit,.8)+.17*(1.-exp(-max(lit-.8,0.)*3.));'+
+    'float g=dot(lit,vec3(.3,.6,.1));lit=mix(vec3(g),lit,1.16);lit=mix(lit,lit*lit*(3.-2.*lit),.16*step(g,1.));lit=min(lit,.8)+.17*(1.-exp(-max(lit-.8,0.)*3.));'+
     'vec3 c=mix(lit,base,glow);float f=clamp((distance(P,eye)-distance(hero,eye)-5.)/far,0.,.9);' +
     'gl_FragColor=vec4(mix(c,fog,f),alpha);}';
   var PVS = 'attribute vec3 p;attribute vec4 c;attribute float s;uniform mat4 vp;uniform float k;varying vec4 C;void main(){C=c;gl_Position=vp*vec4(p,1.);gl_PointSize=s*k/gl_Position.w;}';
@@ -240,6 +240,23 @@
     return (tinted[key] = [Math.min(1, t[0] * k), Math.min(1, t[1] * k), Math.min(1, t[2] * k)]);
   }
   function color(h) { return colorCache[h] || (colorCache[h] = rgb(h)); }
+  /* contorno escuro de desenho animado em personagens, monstros e pets: a peça um pouco maior, só pelo lado de dentro */
+  var contorno = false, TINTA = [0.11, 0.06, 0.13];
+  function delinear(m, mx, a) {
+    var i, L = [], M = new Float32Array(mx);
+    for (i = 0; i < 3; i++) L[i] = Math.hypot(mx[i * 4], mx[i * 4 + 1], mx[i * 4 + 2]);
+    if (Math.min(L[0], L[1], L[2]) < 0.085) return;
+    for (i = 0; i < 3; i++) { var k = (L[i] + 0.055) / L[i]; M[i * 4] *= k; M[i * 4 + 1] *= k; M[i * 4 + 2] *= k; }
+    bind(m);
+    gl.uniformMatrix4fv(loc.m, false, M);
+    gl.uniform3fv(loc.col, uC = TINTA);
+    if (uA !== a) gl.uniform1f(loc.alpha, uA = a);
+    gl.uniform1f(loc.glow, uG = 1);
+    gl.enable(gl.CULL_FACE); gl.cullFace(gl.FRONT);
+    gl.drawArrays(gl.TRIANGLES, 0, m.n);
+    gl.disable(gl.CULL_FACE);
+  }
+  function comContorno(fn) { contorno = G.perf.parts >= 0.7; fn(); contorno = false; }
   function put(m, matrix, col, o) {
     if (m === mesh.ball && G.perf.parts < 0.7) m = mesh.ballLeve; /* bolinha com menos da metade dos triângulos */
     bind(m);
@@ -249,6 +266,7 @@
     if (uA !== a) gl.uniform1f(loc.alpha, uA = a);
     if (uG !== e) gl.uniform1f(loc.glow, uG = e);
     gl.drawArrays(gl.TRIANGLES, 0, m.n);
+    if (contorno && a === 1 && e < 0.5) { delinear(m, matrix, a); uC = null; }
   }
   /* peça de um modelo, em coordenadas locais */
   var flash = 0;
@@ -1106,7 +1124,7 @@
     var v = rnd(x, y, 55);
     if (id === 'campos') {
       if (v < 0.25) { cone(cx, 0, cz, 0.3, 0.3, 0.3, '#e0b84a', 9); cone(cx, 0.3, cz, 0.3, 0.02, 0.18, '#c99a32', 9); }
-      else for (i = 0; i < 7; i++) { var wx = x + rnd(x, y, 60 + i), wz = y + rnd(x, y, 70 + i); cone(wx, 0, wz, 0.02, 0.01, 0.34, '#c9a23a', 3); cone(wx, 0.3, wz, 0.05, 0, 0.14, '#ffd75a', 4); }
+      else for (i = 0; i < 9; i++) { var wx = cx + Math.cos(i * 0.7) * 0.22 * (i % 3) / 2, wz = cz + Math.sin(i * 0.7) * 0.18 * (i % 3) / 2; cone(wx, 0, wz, 0.018, 0.012, 0.28, '#c9a23a', 3); cone(wx, 0.26, wz, 0.045, 0.01, 0.13, '#ffd75a', 6); }
     } else if (id === 'praia' || id === 'ilha') {
       if (v < 0.18) { for (i = 0; i < 4; i++) cone(cx + Math.sin(i * 0.3) * 0.06 * i, i * 0.28, cz, 0.09 - i * 0.008, 0.07 - i * 0.008, 0.3, '#9a7442'); for (i = 0; i < 6; i++) { var an = i * 1.047; tri(d, [cx + 0.1, 1.18, cz], [cx + Math.cos(an) * 0.75 + 0.1, 0.98, cz + Math.sin(an) * 0.75], [cx + Math.cos(an + 0.5) * 0.4 + 0.1, 1.22, cz + Math.sin(an + 0.5) * 0.4], color(i % 2 ? '#2f9a52' : '#3fae5a')); } }
       else if (v < 0.55 && id === 'ilha') for (i = 0; i < 4; i++) cone(cx + (i - 1.5) * 0.11, 0, cz + (i % 2) * 0.12, 0.06, 0.02, 0.22 + (i % 3) * 0.1, ['#ff6a8a', '#ff9a5a', '#c86aff', '#4ad8d0'][i], 5);
@@ -1319,7 +1337,26 @@
       chaoSombra(d, map, x, y, [canto2(x, y + 1).g, canto2(x + 1, y + 1).g, canto2(x + 1, y).g, canto2(x, y).g]);
       biome(d, id, x, y, t, out);
       var v0 = d.length;
-      if (!out && (t === '.' || t === ',') && rnd(x, y, 21) > 0.5) for (var g3 = 0; g3 < 3; g3++) frustum(d, x + 0.15 + rnd(x, y, 22 + g3) * 0.7, 0, y + 0.15 + rnd(x, y, 27 + g3) * 0.7, 0.035, 0, 0.1 + rnd(x, y, 31 + g3) * 0.08, 3, tint(th.g[0], 1.16 + g3 * 0.06), g3);
+      if (!out && (t === '.' || t === ',')) {
+        /* moitas de capim: folhas juntas e abertas em leque */
+        if (rnd(x, y, 21) > 0.8) {
+          var gx = x + 0.2 + rnd(x, y, 22) * 0.6, gz = y + 0.2 + rnd(x, y, 23) * 0.6, gc = tint(th.g[0], 1.12);
+          for (var g3 = 0; g3 < 5; g3++) {
+            var ab = (g3 - 2) * 0.09, alt = 0.19 - Math.abs(g3 - 2) * 0.035;
+            tri(d, [gx + ab * 0.5 - 0.035, 0, gz], [gx + ab * 0.5 + 0.035, 0, gz], [gx + ab * 1.5, alt, gz - 0.02], g3 % 2 ? gc : tint(th.g[0], 1.22));
+          }
+        }
+        /* florzinhas em grupo nos lugares verdes */
+        if ((id === 'vila' || id === 'campos' || id === 'floresta' || id === 'ilha') && rnd(x, y, 33) > 0.93) {
+          var pet = ['#ff8fb8', '#ffffff', '#ffd23f', '#b99aff'][Math.floor(rnd(x, y, 34) * 4)];
+          for (var fk = 0; fk < 3; fk++) {
+            var fx = x + 0.3 + rnd(x, y, 35 + fk) * 0.4, fz = y + 0.3 + rnd(x, y, 38 + fk) * 0.4;
+            frustum(d, fx, 0, fz, 0.012, 0.012, 0.1, 3, color('#3f8a4a'));
+            bolha(d, fx, 0.12, fz, 0.07, 0.025, 0.07, pet, fk, 0, false, 6, 3);
+            bolha(d, fx, 0.14, fz, 0.025, 0.02, 0.025, '#ffb300', fk, 0, false, 5, 3);
+          }
+        }
+      }
       vento(d, v0, 0.05);
       if (!out && t === 'd' && rnd(x, y, 40) > 0.6) frustum(d, x + rnd(x, y, 41) * 0.8 + 0.1, 0, y + rnd(x, y, 42) * 0.8 + 0.1, 0.09, 0.05, 0.05, 6, tint(th.path, 0.82), x);
       if (t === '#') {
@@ -1356,7 +1393,15 @@
         bolha(d, x + 0.8, 0.09, y + 0.3 + r * 0.3, 0.17, 0.15, 0.17, rc, r * 13, 0.5, true, 5, 3);
         if (id === 'floresta' || id === 'vila' || id === 'campos' || id === 'pantano') bolha(d, x + 0.45, 0.55 + r * 0.3, y + 0.46, 0.27, 0.1, 0.26, '#5f9a3f', r * 4, 0.5, true, 6, 3);
       } else if (t === ',') {
-        for (var i = 0; i < 6; i++) frustum(d, x + 0.1 + rnd(x, y, i) * 0.8, 0, y + 0.1 + rnd(x, y, i + 9) * 0.8, 0.06, 0, 0.22 + rnd(x, y, i + 3) * 0.2, 3, tint('#9be05a', id === 'castelo' ? 0.6 : 0.95), i);
+        /* capim alto em duas moitas cheias, com folhas abertas */
+        var cap = tint('#9be05a', id === 'castelo' ? 0.6 : 0.95), cap2 = tint('#c4f07a', id === 'castelo' ? 0.6 : 0.95);
+        for (var i = 0; i < 2; i++) {
+          var mx = x + 0.3 + rnd(x, y, i) * 0.2 + i * 0.25, mz = y + 0.25 + rnd(x, y, i + 9) * 0.5;
+          for (var j = 0; j < 6; j++) {
+            var ab = (j - 2.5) * 0.07, alt = 0.3 - Math.abs(j - 2.5) * 0.045 + rnd(x, y, i + 3) * 0.08, pz = mz + (j % 2) * 0.05;
+            tri(d, [mx + ab * 0.4 - 0.04, 0, pz], [mx + ab * 0.4 + 0.04, 0, pz], [mx + ab * 1.7, alt, pz - 0.03], j % 2 ? cap : cap2);
+          }
+        }
         vento(d, v0, 0.08);
       } else if (r > 0.76 && !out) {
         var fx = x + 0.2 + rnd(x, y, 4) * 0.6, fz = y + 0.2 + rnd(x, y, 5) * 0.6;
@@ -1808,7 +1853,7 @@
     var dawn = stage.dawn ? stage.dawn[0] + (stage.dawn[1] - stage.dawn[0]) * cine.k : s.flags.boss_morvan ? 1 : 0;
     if (view === 'vila') th = village(!cine && G.mission && G.mission.night() ? 0 : dawn);
     var asp = cv.clientWidth / Math.max(1, cv.clientHeight);
-    var dist = Math.max(10.4, Math.min(16, 4.3 / (Math.tan(0.36) * asp)));
+    var dist = Math.max(8.8, Math.min(16, 4.2 / (Math.tan(0.36) * asp)));
     shake = Math.max(0, shake - dt * 3);
     var jx = Math.sin(clock * 70) * shake * 0.15;
     var at = [s.x + jx, 0.4, s.y + (asp < 1 ? 1 : 0.2)];
@@ -1889,7 +1934,7 @@
       var x = n.x + 0.5, z = n.y + 0.5, info = G.data.lore.npcs[n.id];
       if (!info || Math.abs(x - s.x) > 20 || Math.abs(z - s.y) > 14) return;
       shadow(x, z, 0.32);
-      human(trs(x, Math.sin(clock * 2 + x) * 0.012, z, Math.atan2(s.x - x, s.y - z)), info.look, 0, 0);
+      comContorno(function () { human(trs(x, Math.sin(clock * 2 + x) * 0.012, z, Math.atan2(s.x - x, s.y - z)), info.look, 0, 0); });
       if (info) label(info.name, x, 1.8, z, '#ffe9a8');
       /* de vez em quando puxam conversa quando o herói passa perto */
       var perto = Math.hypot(x - s.x, z - s.y), vez = clock / 6 + n.x * 0.37 + n.y * 0.21;
@@ -1959,9 +2004,10 @@
       if (e.elite) { put(mesh.cyl, trs(e.x, 0.02, e.y, 0, 0, 0, 1.15, 0.01, 1.15), color('#ffd23f'), { e: 1, a: 0.45 }); if (Math.random() < dt * 6) spark(e.x, 0.3, e.y, '#ffe36b', 1, 0.4, 0.22, 0.9, 0.9); }
       flash = e.flash > 0 ? 1 : 0;
       var sc = e.elite ? 1.35 : 1, sq = e.flash > 0 && !e.boss ? Math.min(1, e.flash / 0.15) * 0.22 : 0;
+      contorno = G.perf.parts >= 0.7;
       (DRAW[e.id] || DRAW.slime)(trs(e.x, 0, e.y, a.yaw, 0, 0, sc * (1 + sq), sc * (1 - sq), sc * (1 + sq)), e.frozen > 0 ? e.homeX : clock + e.homeX, e.frozen > 0 ? 0 : a.w);
       if (e.frozen > 0) put(mesh.rock, trs(e.x, 0.55, e.y, 0.4, 0, 0, e.boss ? 1.9 : 1, e.boss ? 2.4 : 1.3, e.boss ? 1.9 : 1), color('#bfefff'), { a: 0.42, e: 0.6 });
-      flash = 0; anchor = null;
+      flash = 0; anchor = null; contorno = false;
       var top = e.id === 'colosso' ? 4.2 : /kraken|devorador|rainha|fenix_negra|roc/.test(e.id) ? 4 : e.id === 'farao' ? 3.2 : e.boss ? 2.6 : e.elite ? 1.9 : 1.35;
       if (e.boss || e.hp < e.maxHp) hpbar(e.x, top, e.y, e.hp / e.maxHp, e.boss ? 80 : 34);
       if (e.boss || e.elite) label(e.name, e.x, top + 0.3, e.y, e.elite ? '#ffd23f' : '#ff9a9a', 12);
@@ -1980,7 +2026,7 @@
         barco(s.x, s.y, heroAnim.yaw, map.nuvens);
         if (moved > 0.002 && Math.random() < dt * 14) spark(s.x - Math.sin(heroAnim.yaw), 0, s.y - Math.cos(heroAnim.yaw), '#ffffff', 2, 0.5, 0.18, 0.5, 0.5);
       } else shadow(s.x, s.y, 0.34);
-      human(trs(s.x, noBarco ? (map.nuvens ? 0.3 : 0.2) : 0, s.y, heroAnim.yaw), look(s.hero), noBarco ? 0 : heroAnim.w, heroAnim.atk);
+      comContorno(function () { human(trs(s.x, noBarco ? (map.nuvens ? 0.3 : 0.2) : 0, s.y, heroAnim.yaw), look(s.hero), noBarco ? 0 : heroAnim.w, heroAnim.atk); });
       /* barcos atracados no porto */
       if (map.boats && !noBarco) map.boats.forEach(function (q, i) { barco(q[0] + 0.5, q[1] - 0.0 + 1.5, i ? -Math.PI / 2 : Math.PI / 2, map.nuvens); });
       label(s.name, s.x, 1.85, s.y, '#fff');
@@ -2001,7 +2047,7 @@
         put(mesh.cyl, trs(pet.x, 0.03, pet.y, 0, 0, 0, 0.85, 0.01, 0.85), color(G.pets.color[info.rank]), { e: 1, a: 0.4 });
         if (Math.random() < dt * (tier - 3) * 2.5) spark(pet.x, 0.2, pet.y, G.pets.color[info.rank], 1, 0.35, 0.2, 1, 1);
       }
-      drawPet(pet.id, pet.st, pet.x, 0, pet.y, pa.yaw, 0.85, clock + i, pa.w, { move: pa.move, hit: pet.hit, joy: pet.joy, ranged: !!info.ranged });
+      comContorno(function () { drawPet(pet.id, pet.st, pet.x, 0, pet.y, pa.yaw, 0.85, clock + i, pa.w, { move: pa.move, hit: pet.hit, joy: pet.joy, ranged: !!info.ranged }); });
       if (info.adm && Math.random() < dt * 14) spark(pet.x, 0.5 + Math.random() * 0.6, pet.y, id2cor(pet.id, info), 1, 0.3, 0.16, 0.7, 0.8);
       label('[' + info.rank + '] ' + info.name + G.pets.stars(pet.st) + ' ' + G.pets.level(pet.u), pet.x, 1.45 + i * 0.12 + (pet.st - 1) * 0.2, pet.y, G.pets.color[info.rank], 10);
     });
