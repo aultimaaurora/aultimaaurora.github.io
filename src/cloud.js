@@ -74,14 +74,12 @@
     });
   }
   /* serve para entrar e para trocar de conta: o Google sempre mostra a lista de contas */
-  G.cloud.login = function () {
+  function entrar(pedir) {
     if (!window.firebase) return Promise.reject(new Error('indisponível'));
     var antes = G.cloud.user && G.cloud.user.uid;
     if (antes) { clearTimeout(timer); flush(); }
-    var google = new firebase.auth.GoogleAuthProvider();
-    google.setCustomParameters({ prompt: 'select_account' });
     trocando = true; /* o aviso de login é tratado aqui */
-    return firebase.auth().signInWithPopup(google).then(async function (r) {
+    return pedir().then(async function (r) {
       var uid = r.user.uid;
       if (uid === antes) { trocando = false; return false; }
       /* jogo feito sem conta não pode apagar o progresso que a conta já tem */
@@ -93,6 +91,24 @@
       trocar(uid);
       return true;
     }, function (e) { trocando = false; throw e; });
+  }
+  G.cloud.login = function () {
+    return entrar(function () {
+      var google = new firebase.auth.GoogleAuthProvider();
+      google.setCustomParameters({ prompt: 'select_account' });
+      return firebase.auth().signInWithPopup(google);
+    });
+  };
+  /* login do próprio jogo: e-mail e uma senha criada só para ele */
+  G.cloud.email = function (email, senha, criar) {
+    return entrar(function () {
+      return firebase.auth()[criar ? 'createUserWithEmailAndPassword' : 'signInWithEmailAndPassword'](email, senha);
+    });
+  };
+  G.cloud.esqueci = function (email) {
+    if (!window.firebase) return Promise.reject(new Error('indisponível'));
+    firebase.auth().languageCode = 'pt-BR';
+    return firebase.auth().sendPasswordResetEmail(email);
   };
   G.cloud.logout = function () {
     clearTimeout(timer);

@@ -448,10 +448,13 @@ label.check input{width:20px;height:20px;flex:none}
 .viagem{position:fixed;inset:0;z-index:60;pointer-events:none;display:flex;align-items:center;justify-content:center;background:#07040f;animation:viagemSome .8s ease-in forwards}
 .viagem h2{margin:0 16px;color:#ffe9a8;font-size:min(7vw,30px);text-align:center}
 @keyframes viagemSome{0%{opacity:1}45%{opacity:1}100%{opacity:0}}
+.layer.entrada{z-index:30;background:#140d2c!important;align-items:center;overflow-y:auto;padding:10px}
+.entrada form{display:flex;flex-direction:column;gap:7px;width:100%;max-width:360px;text-align:center}
+.entrada h1{margin:4px 0 8px}.entrada p{margin:0;font-size:13px}
 </style>
 <div id="app"></div>
 <script src="firebase-config.js"></script>
-<script>window.APP_VERSION = '2891a268d102';</script>
+<script>window.APP_VERSION = 'd4c07ae3f271';</script>
 <script>if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' });</script>
 <script>
 /* core.js: espaco global G, barramento de eventos, estado e salvamento */
@@ -971,14 +974,12 @@ label.check input{width:20px;height:20px;flex:none}
     });
   }
   /* serve para entrar e para trocar de conta: o Google sempre mostra a lista de contas */
-  G.cloud.login = function () {
+  function entrar(pedir) {
     if (!window.firebase) return Promise.reject(new Error('indisponível'));
     var antes = G.cloud.user && G.cloud.user.uid;
     if (antes) { clearTimeout(timer); flush(); }
-    var google = new firebase.auth.GoogleAuthProvider();
-    google.setCustomParameters({ prompt: 'select_account' });
     trocando = true; /* o aviso de login é tratado aqui */
-    return firebase.auth().signInWithPopup(google).then(async function (r) {
+    return pedir().then(async function (r) {
       var uid = r.user.uid;
       if (uid === antes) { trocando = false; return false; }
       /* jogo feito sem conta não pode apagar o progresso que a conta já tem */
@@ -990,6 +991,24 @@ label.check input{width:20px;height:20px;flex:none}
       trocar(uid);
       return true;
     }, function (e) { trocando = false; throw e; });
+  }
+  G.cloud.login = function () {
+    return entrar(function () {
+      var google = new firebase.auth.GoogleAuthProvider();
+      google.setCustomParameters({ prompt: 'select_account' });
+      return firebase.auth().signInWithPopup(google);
+    });
+  };
+  /* login do próprio jogo: e-mail e uma senha criada só para ele */
+  G.cloud.email = function (email, senha, criar) {
+    return entrar(function () {
+      return firebase.auth()[criar ? 'createUserWithEmailAndPassword' : 'signInWithEmailAndPassword'](email, senha);
+    });
+  };
+  G.cloud.esqueci = function (email) {
+    if (!window.firebase) return Promise.reject(new Error('indisponível'));
+    firebase.auth().languageCode = 'pt-BR';
+    return firebase.auth().sendPasswordResetEmail(email);
   };
   G.cloud.logout = function () {
     clearTimeout(timer);
@@ -7189,8 +7208,9 @@ label.check input{width:20px;height:20px;flex:none}
     btn('📲 Instalar no celular', install, c);
     if (G.cloud.user) {
       el('div', 'card', '☁️ Conta: ' + (G.cloud.user.email || G.cloud.user.displayName || 'Google'), c);
+      btn('✉️ Entrar com outro e-mail', telaEmail, c);
       btn('🔄 Trocar de conta Google', trocarConta, c);
-      btn('Sair da conta Google', G.cloud.logout, c);
+      btn('Sair da conta', G.cloud.logout, c);
     }
     transfer(c);
     btn('⛶ Tela cheia / deitar', fullscreen, c);
@@ -7211,6 +7231,48 @@ label.check input{width:20px;height:20px;flex:none}
     G.cloud.login().then(function (mudou) { if (!mudou) toast('Você continua na mesma conta.'); }).catch(function () { toast('Não foi possível trocar de conta.'); });
   }
 
+  function telaEmail() {
+    var t = el('div', 'layer title entrada', null, app);
+    el('h1', null, 'Entrar', t);
+    var f = el('form', null, null, t);
+    var email = el('input', null, null, f), senha = el('input', null, null, f);
+    email.type = 'email'; email.name = 'email'; email.autocomplete = 'username'; email.placeholder = 'Seu e-mail';
+    email.setAttribute('autocapitalize', 'none');
+    senha.type = 'password'; senha.name = 'password'; senha.autocomplete = 'current-password'; senha.placeholder = 'Senha do jogo (6 ou mais)';
+    var aviso = el('p', null, 'Crie uma senha só para o jogo. Não use a senha do seu e-mail.', f);
+    var ocupado = false;
+    function ir(criar) {
+      var e = email.value.trim();
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)) { aviso.textContent = 'Digite um e-mail válido.'; return; }
+      if (senha.value.length < 6) { aviso.textContent = 'A senha precisa de 6 caracteres ou mais.'; return; }
+      if (ocupado) return;
+      ocupado = true; aviso.textContent = 'Entrando…';
+      G.cloud.email(e, senha.value, criar).then(function (mudou) {
+        ocupado = false;
+        if (!mudou) { t.remove(); toast('Você já está nessa conta.'); }
+      }).catch(function (erro) {
+        ocupado = false;
+        var c = erro && erro.code;
+        aviso.textContent = c === 'auth/email-already-in-use' ? 'Esse e-mail já tem conta. Toque em Entrar, ou em Esqueci a senha.'
+          : c === 'auth/operation-not-allowed' ? 'O login por e-mail ainda não foi ativado.'
+          : c === 'auth/too-many-requests' ? 'Muitas tentativas. Espere um pouco.'
+          : c === 'auth/network-request-failed' ? 'Sem internet.'
+          : criar ? 'Não foi possível criar a conta.' : 'E-mail ou senha errados. Primeira vez? Toque em Criar conta. Antes entrava pelo Google? Toque em Esqueci a senha.';
+      });
+    }
+    var ok = el('button', 'btn big', 'Entrar', f);
+    ok.type = 'submit';
+    f.onsubmit = function (ev) { ev.preventDefault(); ir(false); };
+    btn('Criar conta', function () { ir(true); }, f).type = 'button';
+    btn('Esqueci a senha', function () {
+      var e = email.value.trim();
+      if (!e) { aviso.textContent = 'Digite o seu e-mail primeiro.'; return; }
+      G.cloud.esqueci(e).then(function () { aviso.textContent = 'Se houver conta com esse e-mail, chegou um link para criar a senha. Veja também o spam.'; })
+        .catch(function () { aviso.textContent = 'Não foi possível enviar agora.'; });
+    }, f, 'btn ghost').type = 'button';
+    btn('Voltar', function () { t.remove(); }, f, 'btn ghost').type = 'button';
+  }
+
   function showTitle() {
     var t = el('div', 'layer title', null, app);
     el('h1', null, G.data.lore.title, t);
@@ -7222,9 +7284,11 @@ label.check input{width:20px;height:20px;flex:none}
     G.cloud.ready.then(function () {
       var saved = G.load();
       wait.textContent = G.cloud.status === 'conta' ? '☁️ Conectado: ' + (G.cloud.user.email || G.cloud.user.displayName || 'conta Google') : '💾 Progresso salvo só neste aparelho';
+      if (G.cloud.configured && !G.cloud.user) btn('✉️ Entrar com e-mail', telaEmail, t, 'btn google');
       if (G.cloud.configured && !G.cloud.user) btn('🔐 Entrar com Google', function () {
         G.cloud.login().then(function () { t.remove(); showTitle(); }).catch(function () { toast('Não foi possível entrar.'); });
       }, t, 'btn google');
+      if (G.cloud.user) btn('✉️ Entrar com outro e-mail', telaEmail, t, 'btn ghost');
       if (G.cloud.user) btn('🔄 Trocar de conta Google', trocarConta, t, 'btn ghost');
       if (saved) btn('Continuar: ' + G.state.name + ' (nível ' + G.state.level + ')', function () {
         t.remove();
