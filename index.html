@@ -512,7 +512,7 @@ html,body{overflow:hidden}
 </style>
 <div id="app"></div>
 <script src="firebase-config.js"></script>
-<script>window.APP_VERSION = '7588393d0123';</script>
+<script>window.APP_VERSION = '9f3e6b367f31';</script>
 <script>if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' });</script>
 <script>
 /* core.js: espaco global G, barramento de eventos, estado e salvamento */
@@ -4414,13 +4414,22 @@ html,body{overflow:hidden}
       if (lava) return mistura(color('#ff5a14'), color('#ffc23a'), Math.min(1, t / 3 + ruido(cx * 0.5, cy * 0.5) * 0.3));
       return t ? mistura(color('#3fb4d8'), color('#a4ecdf'), Math.min(1, t / 3)) : mistura(color('#2486c4'), color('#35a2d6'), ruido(cx * 0.19, cy * 0.19));
     }
+    var noAr = map.nuvens || id === 'ceu'; /* lá em cima o "mar" é céu aberto com nuvens */
+    function nuvem(cx, cy, cz, t, giro) {
+      [[0, 0, 0, 1], [0.75, -0.08, 0.15, 0.7], [-0.7, -0.1, -0.1, 0.66], [0.15, 0.2, -0.45, 0.6]].forEach(function (n, i) {
+        bolha(d, cx + n[0] * t, cy + n[1] * t, cz + n[2] * t, t * n[3], t * n[3] * 0.55, t * n[3] * 0.8, i % 2 ? '#eef5ff' : '#ffffff', giro + i, 0, false, 7, 4);
+      });
+    }
     /* o mar (ou o chão) continua até sumir na névoa, para não aparecer o vazio na beirada */
     if (!serra) {
-      var fora = map.tiles[0][0], mar = fora === '~' || fora === 'L', yf = -0.3, L = 60;
-      var cf = mar ? color(fora === 'L' ? '#ff6a1c' : map.nuvens ? '#dcebff' : '#2b92cb') : tint(th.g[0], 0.72), wf = mar ? (fora === 'L' ? 2 : 1) : 0;
+      var fora = map.tiles[0][0], mar = fora === '~' || fora === 'L', yf = mar && noAr ? -5 : -0.3, L = 60;
+      var cf = mar ? color(fora === 'L' ? '#ff6a1c' : noAr ? '#7db8f0' : '#2b92cb') : tint(th.g[0], 0.72), wf = mar ? (fora === 'L' ? 2 : noAr ? 0 : 1) : 0;
       for (var fy = -L; fy < map.h + L; fy += 10) for (var fx2 = -L; fx2 < map.w + L; fx2 += 10)
         quad(d, [fx2, yf, fy + 10], [fx2 + 10, yf, fy + 10], [fx2 + 10, yf, fy], [fx2, yf, fy], cf, wf);
     }
+    if (!serra && noAr && map.tiles[0][0] === '~')
+      for (var ny = -24; ny < map.h + 24; ny += 7) for (var nx = -24; nx < map.w + 24; nx += 7)
+        if (nx < -borda || nx > map.w + borda || ny < -borda || ny > map.h + borda) nuvem(nx + rnd(nx, ny, 91) * 4, -3, ny + rnd(nx, ny, 92) * 4, 1.6 + rnd(nx, ny, 93), nx);
     var linhas = [];
     for (var y = -borda; y < map.h + borda; y++) for (var x = -borda; x < map.w + borda; x++) {
       if (x === -borda) linhas.push(d.length / 10); /* onde começa cada fileira, para desenhar só o que aparece */
@@ -4452,6 +4461,19 @@ html,body{overflow:hidden}
             frustum(d, lx, -0.17, lz, 0.19, 0.19, 0.02, 9, color('#4fbf62'));
             if (rnd(x, y, 80) > 0.6) bolha(d, lx, -0.11, lz, 0.07, 0.05, 0.07, '#ff9ac4', r * 6, 0, false, 6, 3);
           }
+        }
+        continue;
+      }
+      if (noAr && (t === '~' || t === 'w' || t === 'p')) {
+        /* sem chão: paredão de pedra nas ilhas e nuvens lá embaixo */
+        [[0, -1, x, y, x + 1, y], [0, 1, x + 1, y + 1, x, y + 1], [-1, 0, x, y + 1, x, y], [1, 0, x + 1, y, x + 1, y + 1]].forEach(function (v) {
+          if (terra(x + v[0], y + v[1])) quad(d, [v[2], -2.2, v[3]], [v[4], -2.2, v[5]], [v[4], 0, v[5]], [v[2], 0, v[3]], color(v[1] ? '#8f9ac4' : '#7c86b0'));
+        });
+        if (r > 0.82) nuvem(x + 0.5, -2.6 - rnd(x, y, 94) * 1.4, y + 0.5, 0.7 + rnd(x, y, 95) * 0.8, r * 6);
+        if (t === 'p') {
+          for (var pb = 0; pb < 3; pb++) box(d, x + pb / 3 + 0.02, -0.14, y, x + (pb + 1) / 3 - 0.02, 0.05, y + 1, tint((x + pb) % 2 ? '#a5784a' : '#8d6238', k));
+          if (tile(x, y - 1) !== 'p' && x % 2 === 0) box(d, x + 0.4, -0.2, y - 0.12, x + 0.6, 0.55, y + 0.08, color('#5a3c24'));
+          if (tile(x, y + 1) !== 'p' && x % 2 === 0) box(d, x + 0.4, -0.2, y + 0.92, x + 0.6, 0.32, y + 1.12, color('#5a3c24'));
         }
         continue;
       }
@@ -5289,7 +5311,7 @@ html,body{overflow:hidden}
       miniId = s.mapId;
       mini = document.createElement('canvas'); mini.width = map.w * k; mini.height = map.h * k;
       var m = mini.getContext('2d'), th = THEME[map.theme || s.mapId] || THEME.vila;
-      var col = { '#': '#3a3444', T: '#1f5a2c', R: '#77707f', '~': '#2f8fd0', w: map.nuvens ? '#dcebff' : '#3aa0dc', p: '#a5784a', L: '#ff6a1c', d: th.path };
+      var col = { '#': '#3a3444', T: '#1f5a2c', R: '#77707f', '~': map.nuvens || map.theme === 'ceu' ? '#9fd0ff' : '#2f8fd0', w: map.nuvens ? '#dcebff' : '#3aa0dc', p: '#a5784a', L: '#ff6a1c', d: th.path };
       for (var y = 0; y < map.h; y++) for (var x = 0; x < map.w; x++) { m.fillStyle = col[map.tiles[y][x]] || th.g[0]; m.fillRect(x * k, y * k, k, k); }
     }
     var vw = ov.clientWidth, sc = vw > ov.clientHeight && ov.clientHeight < 600 ? 0.72 : Math.min(1.15, vw / 700 + 0.25), w = mini.width * sc, h = mini.height * sc;
