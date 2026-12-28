@@ -457,6 +457,18 @@
     }, scr, 'btn big');
   }
 
+  function graficos(c) {
+    c.textContent = '';
+    el('div', 'card gold', 'Se o jogo estiver travando, escolha Leve. Ao trocar, o jogo abre de novo (o progresso é salvo).', c);
+    [['auto', '✨ Automático', 'O jogo ajusta sozinho.'],
+      ['leve', '🚀 Leve', 'O mais rápido. Imagem mais simples.'],
+      ['medio', '🙂 Médio', 'Equilíbrio entre rapidez e beleza.'],
+      ['alto', '💎 Bonito', 'Tudo ligado. Para celular forte.']].forEach(function (x) {
+      var card = el('div', 'card row', null, c), atual = G.perf.modo === x[0];
+      var txt = el('div', null, null, card); el('h3', null, x[1], txt); el('p', null, x[2], txt);
+      btn(atual ? 'Em uso ✔' : 'Usar', function () { G.perf.escolher(x[0]); }, card).disabled = atual;
+    });
+  }
   function help(c) {
     ['Andar: controle redondo (ou WASD / setas).',
       'Segure ⚔️ (ou espaço) para atacar sem parar. Falar e abrir baús: ✋ (ou E). Poderes: botões (ou 1 a 5).',
@@ -663,6 +675,7 @@
     addPanel('poderes', '✨ Poderes', powers);
     addPanel('loja', '🛒 Loja', function (c) { G.shop.render(c); });
     addPanel('baus', '🎁 Baús', G.loot.panel);
+    addPanel('graficos', '⚙️ Gráficos', graficos);
     addPanel('ajuda', '❔ Ajuda', help);
     G.bus.on('toast', toast);
     var hpWas = 0, goldWas = 0, veil = el('div', 'hurt', null, app);

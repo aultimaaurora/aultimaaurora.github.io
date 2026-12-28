@@ -484,11 +484,11 @@ html,body{overflow:hidden}
 .menu .h1{order:0}.menu [data-m="mochila"]{order:1}.menu [data-m="equip"]{order:2}.menu [data-m="atributos"]{order:3}.menu [data-m="classes"]{order:4}.menu [data-m="poderes"]{order:5}.menu [data-m="pets"]{order:6}.menu [data-m="visual"]{order:7}
 .menu .h2{order:100}.menu [data-m="jornada"]{order:101}.menu [data-m="missoes"]{order:102}.menu [data-m="contratos"]{order:103}.menu [data-m="mapa"]{order:104}.menu [data-m="bestiario"]{order:105}.menu [data-m="baus"]{order:106}.menu [data-m="loja"]{order:107}
 .menu .h3{order:200}.menu [data-m="chat"]{order:201}.menu [data-m="cla"]{order:202}.menu [data-m="rank"]{order:203}.menu [data-m="arena"]{order:204}.menu [data-m="sala"]{order:205}.menu [data-m="mercado"]{order:206}.menu [data-m="correio"]{order:207}
-.menu [data-m="ajuda"]{order:300}
+.menu [data-m="graficos"]{order:299}.menu [data-m="ajuda"]{order:300}
 #app .menu [data-m="jornada"],#app .menu [data-m="missoes"],#app .menu [data-m="contratos"],#app .menu [data-m="mapa"],#app .menu [data-m="bestiario"],#app .menu [data-m="baus"],#app .menu [data-m="loja"]{--a:#2f9a6a;--b:#14503f;--c:#8ff0c0}
 #app .menu [data-m="chat"],#app .menu [data-m="cla"],#app .menu [data-m="rank"],#app .menu [data-m="arena"],#app .menu [data-m="sala"],#app .menu [data-m="mercado"],#app .menu [data-m="correio"],#app .menu [data-m="cla"],#app .menu [data-m="rank"]{--a:#3f78d8;--b:#1f3578;--c:#a8ccff}
-#app .menu [data-m="ajuda"]{--a:#6a5a9a;--b:#332a58;--c:#c0b0f0}
-#app .menu .close{order:999;grid-column:span 6;min-height:40px;aspect-ratio:auto;flex-direction:row;background:linear-gradient(#ff7a7a,#b82a48);border-color:#ffc0c0}
+#app .menu [data-m="graficos"],#app .menu [data-m="ajuda"]{--a:#6a5a9a;--b:#332a58;--c:#c0b0f0}
+#app .menu .close{order:999;grid-column:span 5;min-height:40px;aspect-ratio:auto;flex-direction:row;background:linear-gradient(#ff7a7a,#b82a48);border-color:#ffc0c0}
 @media (orientation:portrait){#app .menu{grid-template-columns:repeat(4,1fr)}#app .menu .close{grid-column:1/-1}}
 /* telas: moldura de RPG */
 #app .layer:not(.title){background:repeating-linear-gradient(45deg,#ffffff05 0 2px,transparent 2px 14px),radial-gradient(circle at 50% 0,#3b2a78,#150f2e 60%,#0b0818)}
@@ -505,10 +505,14 @@ html,body{overflow:hidden}
 @keyframes pulsar{from{opacity:.35}to{opacity:1}}
 .layer[data-p="bestiario"]>.body{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;align-content:start;max-width:960px}.layer[data-p="bestiario"]>.body>.gold{grid-column:1/-1;margin:0;padding:6px 12px}
 .layer[data-p="bestiario"] .card.bicho{margin:0;padding:5px}.layer[data-p="bestiario"] .bicho .retrato{width:62px;height:62px}.layer[data-p="bestiario"] .bicho h3{margin:0;font-size:13px}.layer[data-p="bestiario"] .bicho p{margin:0;font-size:11px}
+/* modo leve: sem enfeites animados na interface */
+.leve #app *,.leve #app *::before,.leve #app *::after{animation:none!important;filter:none!important;backdrop-filter:none!important}
+.leve .card.bicho.oculto .retrato{filter:brightness(0)!important}
+.layer[data-p="graficos"] .card.row{justify-content:space-between;align-items:center}
 </style>
 <div id="app"></div>
 <script src="firebase-config.js"></script>
-<script>window.APP_VERSION = '8f9b4c671c6d';</script>
+<script>window.APP_VERSION = '7588393d0123';</script>
 <script>if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' });</script>
 <script>
 /* core.js: espaco global G, barramento de eventos, estado e salvamento */
@@ -2912,18 +2916,32 @@ html,body{overflow:hidden}
 /* perf.js: ajusta a qualidade sozinho para o jogo ficar liso em qualquer celular */
 (function () {
   'use strict';
-  var G = window.G, KEY = 'aurora.qualidade2';
-  /* res = resolução máxima do 3D; parts = quantidade de partículas; luz = véu de sol e bordas */
-  /* a imagem nunca fica embaçada: primeiro reduz partículas e luzes, a resolução só em último caso */
-  var NIVEIS = [{ res: 1.35, parts: 0.3 }, { res: 1.6, parts: 0.45 }, { res: 2, parts: 0.55 },
+  var G = window.G, KEY = 'aurora.qualidade3', MODO = 'aurora.graficos';
+  /* res = resolução máxima do 3D; parts = detalhes e partículas; luz = véu de sol e bordas */
+  var NIVEIS = [{ res: 1, parts: 0.25 }, { res: 1.25, parts: 0.35 }, { res: 1.5, parts: 0.55 },
     { res: 2, parts: 0.8, luz: true }, { res: 2, parts: 1, luz: true }, { res: 2, parts: 1.4, luz: true }];
-  var nivel = 4, antes = 0, soma = 0, n = 0, menor = 100, pausa = 2, bons = 0;
-  try { var salvo = parseInt(localStorage.getItem(KEY), 10); if (salvo >= 0 && salvo < NIVEIS.length) nivel = salvo; } catch (e) { /* padrão */ }
-  var P = G.perf = { fps: 60 };
+  var FIXOS = { leve: 0, medio: 2, alto: 4 };
+  var android = /Android/i.test(navigator.userAgent), modo = 'auto';
+  var nivel = android ? 2 : 4, antes = 0, soma = 0, n = 0, menor = 17, pausa = 2, bons = 0;
+  try {
+    var m = localStorage.getItem(MODO); if (m in FIXOS) modo = m;
+    var salvo = parseInt(localStorage.getItem(KEY), 10); if (salvo >= 0 && salvo < NIVEIS.length) nivel = salvo;
+  } catch (e) { /* padrão */ }
+  if (modo !== 'auto') nivel = FIXOS[modo];
+  var P = G.perf = { fps: 60, modo: modo };
+  /* decididos ao abrir o jogo: serrilhado suave e árvores transparentes custam caro em celular simples */
+  P.suave = modo === 'alto' || (modo === 'auto' && !android);
+  P.simples = modo === 'leve' || (modo === 'auto' && android);
+  if (modo === 'leve') document.documentElement.classList.add('leve');
+  P.escolher = function (novo) {
+    try { localStorage.setItem(MODO, novo); localStorage.removeItem(KEY); } catch (e) { /* sem armazenamento */ }
+    if (G.state) G.save();
+    location.reload();
+  };
   function aplicar() {
     var q = NIVEIS[nivel];
     P.level = nivel; P.res = q.res; P.parts = q.parts; P.luz = !!q.luz;
-    try { localStorage.setItem(KEY, nivel); } catch (e) { /* sem armazenamento */ }
+    if (modo === 'auto') try { localStorage.setItem(KEY, nivel); } catch (e) { /* sem armazenamento */ }
   }
   /* chamado a cada quadro desenhado */
   P.tick = function () {
@@ -2935,9 +2953,11 @@ html,body{overflow:hidden}
     var media = soma / n;
     soma = n = 0;
     P.fps = Math.round(1000 / media);
-    menor = Math.min(menor, Math.max(7, media)); /* o ritmo da tela (60, 90, 120 Hz) */
+    /* o ritmo da tela (60, 90, 120 Hz). Nunca passa de 17 ms: celular lento não pode achar que lentidão é normal */
+    menor = Math.min(menor, Math.max(7, media));
+    if (modo !== 'auto') return;
     if (pausa > 0) { pausa--; return; }
-    if (media > Math.max(18, menor * 1.35) && nivel > 0) { nivel--; pausa = 2; bons = -6; aplicar(); }
+    if (media > Math.max(21, menor * 1.35) && nivel > 0) { nivel = Math.max(0, nivel - (media > 33 ? 2 : 1)); pausa = 2; bons = -6; aplicar(); }
     else if (media < Math.min(17.8, menor * 1.12) && nivel < NIVEIS.length - 1) { if (++bons >= 5) { nivel++; bons = 0; pausa = 2; aplicar(); } }
     else bons = Math.min(bons, 0);
   };
@@ -3062,6 +3082,7 @@ html,body{overflow:hidden}
   /* bola irregular de cantos macios, mais escura embaixo: copas, moitas e pedras */
   function bolha(o, x, y, z, rx, ry, rz, col, semente, irr, facetada, seg, an) {
     seg = seg || 7; an = an || 5;
+    if (G.perf.parts < 0.5) { seg = Math.max(5, Math.round(seg * 0.7)); an = Math.max(3, an - 1); } /* modo leve */
     function p(i, j) {
       var a = i / seg * 6.2832 + semente, b = j / an * Math.PI - Math.PI / 2;
       var k = 1 + (j > 0 && j < an ? (rnd((i % seg) + 1, j, Math.floor(semente * 97) % 89) - 0.5) * irr : 0);
@@ -3186,10 +3207,10 @@ html,body{overflow:hidden}
     cv = document.getElementById('screen');
     ov = document.getElementById('overlay');
     if (!cv) return false;
-    gl = cv.getContext('webgl', { antialias: true });
+    gl = cv.getContext('webgl', { antialias: G.perf.suave, powerPreference: 'high-performance' });
     if (!gl) return false;
     ctx = ov.getContext('2d');
-    prog = program(VS, FS); pprog = program(PVS, PFS);
+    prog = program(VS, G.perf.simples ? FS.replace(/if\(corta>\.5\)\{.*?discard;\}/, '') : FS); pprog = program(PVS, PFS);
     ['p', 'n', 'c', 'w'].forEach(function (a) { loc[a] = gl.getAttribLocation(prog, a); });
     ['vp', 'm', 't', 'col', 'fog', 'sun', 'sky', 'eye', 'hero', 'alpha', 'glow', 'rel', 'far', 'corta'].forEach(function (u) { loc[u] = gl.getUniformLocation(prog, u); });
     ['p', 'c', 's'].forEach(function (a) { ploc[a] = gl.getAttribLocation(pprog, a); });
@@ -3247,6 +3268,19 @@ html,body{overflow:hidden}
     gl.drawArrays(gl.TRIANGLES, 0, m.n);
     gl.disable(gl.CULL_FACE);
   }
+  /* o mapa: o que vem antes e depois das fileiras sempre; das fileiras, só as perto do herói */
+  function mundo(s) {
+    var L = world.linhas, m = trs(0, 0, 0), branco = [1, 1, 1];
+    if (!s || !L || L.length < 2) { put(world, m, branco); return; }
+    var em = cv.clientWidth < cv.clientHeight, longe = world.alto ? 24 : em ? 18 : 13, perto = world.alto ? 14 : em ? 12 : 9;
+    var i = Math.max(0, Math.min(L.length - 1, Math.floor(s.y) - longe + world.borda));
+    var j = Math.max(0, Math.min(L.length - 1, Math.floor(s.y) + perto + world.borda));
+    [[0, L[0]], [L[i], L[j] - L[i]], [L[L.length - 1], world.n - L[L.length - 1]]].forEach(function (f) {
+      if (f[1] <= 0) return;
+      world.de = f[0]; world.quantos = f[1]; put(world, m, branco);
+    });
+    world.de = 0; world.quantos = null;
+  }
   function comContorno(fn) { contorno = G.perf.parts >= 0.7; fn(); contorno = false; }
   function put(m, matrix, col, o) {
     if (m === mesh.ball && G.perf.parts < 0.7) m = mesh.ballLeve; /* bolinha com menos da metade dos triângulos */
@@ -3257,7 +3291,7 @@ html,body{overflow:hidden}
     if (uC !== col) gl.uniform3fv(loc.col, uC = col);
     if (uA !== a) gl.uniform1f(loc.alpha, uA = a);
     if (uG !== e) gl.uniform1f(loc.glow, uG = e);
-    gl.drawArrays(gl.TRIANGLES, 0, m.n);
+    gl.drawArrays(gl.TRIANGLES, m.de || 0, m.quantos != null ? m.quantos : m.n);
     if (contorno && a === 1 && e < 0.5) { delinear(m, matrix, a); uC = null; }
   }
   /* peça de um modelo, em coordenadas locais */
@@ -4387,7 +4421,9 @@ html,body{overflow:hidden}
       for (var fy = -L; fy < map.h + L; fy += 10) for (var fx2 = -L; fx2 < map.w + L; fx2 += 10)
         quad(d, [fx2, yf, fy + 10], [fx2 + 10, yf, fy + 10], [fx2 + 10, yf, fy], [fx2, yf, fy], cf, wf);
     }
+    var linhas = [];
     for (var y = -borda; y < map.h + borda; y++) for (var x = -borda; x < map.w + borda; x++) {
+      if (x === -borda) linhas.push(d.length / 10); /* onde começa cada fileira, para desenhar só o que aparece */
       var out = x < 0 || y < 0 || x >= map.w || y >= map.h;
       var t = out ? map.tiles[0][0] : map.tiles[y][x], r = rnd(x, y), k = 0.975 + r * 0.05;
             if (t === '~' || t === 'L') {
@@ -4509,6 +4545,7 @@ html,body{overflow:hidden}
         else frustum(d, fx, 0, fz, 0.1, 0.04, 0.07, 5, tint(th.path, 0.8), r);
       }
     }
+    linhas.push(d.length / 10);
     if (serra && !map.lair) serra.horizonte(d);
     {
       houses.forEach(function (h) {
@@ -4550,6 +4587,7 @@ html,body{overflow:hidden}
     backdrop(d, id, map);
     if (world) gl.deleteBuffer(world.b);
     world = upload(d);
+    world.linhas = linhas; world.borda = borda; world.alto = !!serra;
     worldId = lairId;
   }
 
@@ -4977,7 +5015,7 @@ html,body{overflow:hidden}
     gl.uniform1f(loc.far, REL[0] ? 60 : 14);
     gl.uniform3fv(loc.hero, [s.x, 0.7 + alto(s.x, s.y), s.y]);
     gl.uniform1f(loc.corta, cine ? 0 : 1);
-    put(world, trs(0, 0, 0), [1, 1, 1]);
+    mundo(cine || away ? null : s);
     gl.uniform1f(loc.corta, 0);
 
     decor.forEach(function (q) {
@@ -5216,7 +5254,7 @@ html,body{overflow:hidden}
     if (Math.random() < dt * 7) spark(s.x + (Math.random() - 0.5) * 11, 0.3 + Math.random(), s.y + (Math.random() - 0.5) * 11, th.mote, 1, 0.12, 0.16, 0.25, 3);
     var wx = { vila: ['#ffc0d8', -0.3, 5], campos: ['#fff2b0', -0.15, 6], pantano: ['#d8ff6a', 0.25, 6], praia: ['#ffffff', 0.2, 4], ceu: ['#ffffff', -0.2, 6], caverna: ['#7fe9ff', 0.2, 5], castelo: ['#d29bff', 0.3, 5], torre: ['#5affb0', 0.5, 5], neve: ['#ffffff', -0.9, 14], montanha: ['#e8f0ff', -1.3, 10], floresta: ['#c8e06a', -0.35, 4], deserto: ['#f0d090', -0.1, 7], vulcao: ['#ff8a3c', 0.8, 7], ilha: ['#e8ffff', 0.5, 4], cristalia: ['#c9a0ff', -0.3, 5], abismo: ['#ff6ad0', 0.6, 6] }[map.theme || view];
     if (wx && Math.random() < dt * wx[2]) spark(s.x + (Math.random() - 0.5) * 12, wx[1] < 0 ? 3 : 0.2, s.y + (Math.random() - 0.5) * 12, wx[0], 1, 0.3, 0.16, wx[1], 3);
-    if (!cine && !away) bichinhos(map.theme || view, s);
+    if (!cine && !away && G.perf.parts >= 0.5) bichinhos(map.theme || view, s);
     drawShows(dt);
     drawParts(dt, H);
     clima(th);
@@ -7559,6 +7597,18 @@ html,body{overflow:hidden}
     }, scr, 'btn big');
   }
 
+  function graficos(c) {
+    c.textContent = '';
+    el('div', 'card gold', 'Se o jogo estiver travando, escolha Leve. Ao trocar, o jogo abre de novo (o progresso é salvo).', c);
+    [['auto', '✨ Automático', 'O jogo ajusta sozinho.'],
+      ['leve', '🚀 Leve', 'O mais rápido. Imagem mais simples.'],
+      ['medio', '🙂 Médio', 'Equilíbrio entre rapidez e beleza.'],
+      ['alto', '💎 Bonito', 'Tudo ligado. Para celular forte.']].forEach(function (x) {
+      var card = el('div', 'card row', null, c), atual = G.perf.modo === x[0];
+      var txt = el('div', null, null, card); el('h3', null, x[1], txt); el('p', null, x[2], txt);
+      btn(atual ? 'Em uso ✔' : 'Usar', function () { G.perf.escolher(x[0]); }, card).disabled = atual;
+    });
+  }
   function help(c) {
     ['Andar: controle redondo (ou WASD / setas).',
       'Segure ⚔️ (ou espaço) para atacar sem parar. Falar e abrir baús: ✋ (ou E). Poderes: botões (ou 1 a 5).',
@@ -7765,6 +7815,7 @@ html,body{overflow:hidden}
     addPanel('poderes', '✨ Poderes', powers);
     addPanel('loja', '🛒 Loja', function (c) { G.shop.render(c); });
     addPanel('baus', '🎁 Baús', G.loot.panel);
+    addPanel('graficos', '⚙️ Gráficos', graficos);
     addPanel('ajuda', '❔ Ajuda', help);
     G.bus.on('toast', toast);
     var hpWas = 0, goldWas = 0, veil = el('div', 'hurt', null, app);

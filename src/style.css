@@ -470,11 +470,11 @@ html,body{overflow:hidden}
 .menu .h1{order:0}.menu [data-m="mochila"]{order:1}.menu [data-m="equip"]{order:2}.menu [data-m="atributos"]{order:3}.menu [data-m="classes"]{order:4}.menu [data-m="poderes"]{order:5}.menu [data-m="pets"]{order:6}.menu [data-m="visual"]{order:7}
 .menu .h2{order:100}.menu [data-m="jornada"]{order:101}.menu [data-m="missoes"]{order:102}.menu [data-m="contratos"]{order:103}.menu [data-m="mapa"]{order:104}.menu [data-m="bestiario"]{order:105}.menu [data-m="baus"]{order:106}.menu [data-m="loja"]{order:107}
 .menu .h3{order:200}.menu [data-m="chat"]{order:201}.menu [data-m="cla"]{order:202}.menu [data-m="rank"]{order:203}.menu [data-m="arena"]{order:204}.menu [data-m="sala"]{order:205}.menu [data-m="mercado"]{order:206}.menu [data-m="correio"]{order:207}
-.menu [data-m="ajuda"]{order:300}
+.menu [data-m="graficos"]{order:299}.menu [data-m="ajuda"]{order:300}
 #app .menu [data-m="jornada"],#app .menu [data-m="missoes"],#app .menu [data-m="contratos"],#app .menu [data-m="mapa"],#app .menu [data-m="bestiario"],#app .menu [data-m="baus"],#app .menu [data-m="loja"]{--a:#2f9a6a;--b:#14503f;--c:#8ff0c0}
 #app .menu [data-m="chat"],#app .menu [data-m="cla"],#app .menu [data-m="rank"],#app .menu [data-m="arena"],#app .menu [data-m="sala"],#app .menu [data-m="mercado"],#app .menu [data-m="correio"],#app .menu [data-m="cla"],#app .menu [data-m="rank"]{--a:#3f78d8;--b:#1f3578;--c:#a8ccff}
-#app .menu [data-m="ajuda"]{--a:#6a5a9a;--b:#332a58;--c:#c0b0f0}
-#app .menu .close{order:999;grid-column:span 6;min-height:40px;aspect-ratio:auto;flex-direction:row;background:linear-gradient(#ff7a7a,#b82a48);border-color:#ffc0c0}
+#app .menu [data-m="graficos"],#app .menu [data-m="ajuda"]{--a:#6a5a9a;--b:#332a58;--c:#c0b0f0}
+#app .menu .close{order:999;grid-column:span 5;min-height:40px;aspect-ratio:auto;flex-direction:row;background:linear-gradient(#ff7a7a,#b82a48);border-color:#ffc0c0}
 @media (orientation:portrait){#app .menu{grid-template-columns:repeat(4,1fr)}#app .menu .close{grid-column:1/-1}}
 /* telas: moldura de RPG */
 #app .layer:not(.title){background:repeating-linear-gradient(45deg,#ffffff05 0 2px,transparent 2px 14px),radial-gradient(circle at 50% 0,#3b2a78,#150f2e 60%,#0b0818)}
@@ -491,3 +491,7 @@ html,body{overflow:hidden}
 @keyframes pulsar{from{opacity:.35}to{opacity:1}}
 .layer[data-p="bestiario"]>.body{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;align-content:start;max-width:960px}.layer[data-p="bestiario"]>.body>.gold{grid-column:1/-1;margin:0;padding:6px 12px}
 .layer[data-p="bestiario"] .card.bicho{margin:0;padding:5px}.layer[data-p="bestiario"] .bicho .retrato{width:62px;height:62px}.layer[data-p="bestiario"] .bicho h3{margin:0;font-size:13px}.layer[data-p="bestiario"] .bicho p{margin:0;font-size:11px}
+/* modo leve: sem enfeites animados na interface */
+.leve #app *,.leve #app *::before,.leve #app *::after{animation:none!important;filter:none!important;backdrop-filter:none!important}
+.leve .card.bicho.oculto .retrato{filter:brightness(0)!important}
+.layer[data-p="graficos"] .card.row{justify-content:space-between;align-items:center}

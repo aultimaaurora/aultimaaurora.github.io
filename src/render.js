@@ -114,6 +114,7 @@
   /* bola irregular de cantos macios, mais escura embaixo: copas, moitas e pedras */
   function bolha(o, x, y, z, rx, ry, rz, col, semente, irr, facetada, seg, an) {
     seg = seg || 7; an = an || 5;
+    if (G.perf.parts < 0.5) { seg = Math.max(5, Math.round(seg * 0.7)); an = Math.max(3, an - 1); } /* modo leve */
     function p(i, j) {
       var a = i / seg * 6.2832 + semente, b = j / an * Math.PI - Math.PI / 2;
       var k = 1 + (j > 0 && j < an ? (rnd((i % seg) + 1, j, Math.floor(semente * 97) % 89) - 0.5) * irr : 0);
@@ -238,10 +239,10 @@
     cv = document.getElementById('screen');
     ov = document.getElementById('overlay');
     if (!cv) return false;
-    gl = cv.getContext('webgl', { antialias: true });
+    gl = cv.getContext('webgl', { antialias: G.perf.suave, powerPreference: 'high-performance' });
     if (!gl) return false;
     ctx = ov.getContext('2d');
-    prog = program(VS, FS); pprog = program(PVS, PFS);
+    prog = program(VS, G.perf.simples ? FS.replace(/if\(corta>\.5\)\{.*?discard;\}/, '') : FS); pprog = program(PVS, PFS);
     ['p', 'n', 'c', 'w'].forEach(function (a) { loc[a] = gl.getAttribLocation(prog, a); });
     ['vp', 'm', 't', 'col', 'fog', 'sun', 'sky', 'eye', 'hero', 'alpha', 'glow', 'rel', 'far', 'corta'].forEach(function (u) { loc[u] = gl.getUniformLocation(prog, u); });
     ['p', 'c', 's'].forEach(function (a) { ploc[a] = gl.getAttribLocation(pprog, a); });
@@ -299,6 +300,19 @@
     gl.drawArrays(gl.TRIANGLES, 0, m.n);
     gl.disable(gl.CULL_FACE);
   }
+  /* o mapa: o que vem antes e depois das fileiras sempre; das fileiras, só as perto do herói */
+  function mundo(s) {
+    var L = world.linhas, m = trs(0, 0, 0), branco = [1, 1, 1];
+    if (!s || !L || L.length < 2) { put(world, m, branco); return; }
+    var em = cv.clientWidth < cv.clientHeight, longe = world.alto ? 24 : em ? 18 : 13, perto = world.alto ? 14 : em ? 12 : 9;
+    var i = Math.max(0, Math.min(L.length - 1, Math.floor(s.y) - longe + world.borda));
+    var j = Math.max(0, Math.min(L.length - 1, Math.floor(s.y) + perto + world.borda));
+    [[0, L[0]], [L[i], L[j] - L[i]], [L[L.length - 1], world.n - L[L.length - 1]]].forEach(function (f) {
+      if (f[1] <= 0) return;
+      world.de = f[0]; world.quantos = f[1]; put(world, m, branco);
+    });
+    world.de = 0; world.quantos = null;
+  }
   function comContorno(fn) { contorno = G.perf.parts >= 0.7; fn(); contorno = false; }
   function put(m, matrix, col, o) {
     if (m === mesh.ball && G.perf.parts < 0.7) m = mesh.ballLeve; /* bolinha com menos da metade dos triângulos */
@@ -309,7 +323,7 @@
     if (uC !== col) gl.uniform3fv(loc.col, uC = col);
     if (uA !== a) gl.uniform1f(loc.alpha, uA = a);
     if (uG !== e) gl.uniform1f(loc.glow, uG = e);
-    gl.drawArrays(gl.TRIANGLES, 0, m.n);
+    gl.drawArrays(gl.TRIANGLES, m.de || 0, m.quantos != null ? m.quantos : m.n);
     if (contorno && a === 1 && e < 0.5) { delinear(m, matrix, a); uC = null; }
   }
   /* peça de um modelo, em coordenadas locais */
@@ -1439,7 +1453,9 @@
       for (var fy = -L; fy < map.h + L; fy += 10) for (var fx2 = -L; fx2 < map.w + L; fx2 += 10)
         quad(d, [fx2, yf, fy + 10], [fx2 + 10, yf, fy + 10], [fx2 + 10, yf, fy], [fx2, yf, fy], cf, wf);
     }
+    var linhas = [];
     for (var y = -borda; y < map.h + borda; y++) for (var x = -borda; x < map.w + borda; x++) {
+      if (x === -borda) linhas.push(d.length / 10); /* onde começa cada fileira, para desenhar só o que aparece */
       var out = x < 0 || y < 0 || x >= map.w || y >= map.h;
       var t = out ? map.tiles[0][0] : map.tiles[y][x], r = rnd(x, y), k = 0.975 + r * 0.05;
             if (t === '~' || t === 'L') {
@@ -1561,6 +1577,7 @@
         else frustum(d, fx, 0, fz, 0.1, 0.04, 0.07, 5, tint(th.path, 0.8), r);
       }
     }
+    linhas.push(d.length / 10);
     if (serra && !map.lair) serra.horizonte(d);
     {
       houses.forEach(function (h) {
@@ -1602,6 +1619,7 @@
     backdrop(d, id, map);
     if (world) gl.deleteBuffer(world.b);
     world = upload(d);
+    world.linhas = linhas; world.borda = borda; world.alto = !!serra;
     worldId = lairId;
   }
 
@@ -2029,7 +2047,7 @@
     gl.uniform1f(loc.far, REL[0] ? 60 : 14);
     gl.uniform3fv(loc.hero, [s.x, 0.7 + alto(s.x, s.y), s.y]);
     gl.uniform1f(loc.corta, cine ? 0 : 1);
-    put(world, trs(0, 0, 0), [1, 1, 1]);
+    mundo(cine || away ? null : s);
     gl.uniform1f(loc.corta, 0);
 
     decor.forEach(function (q) {
@@ -2268,7 +2286,7 @@
     if (Math.random() < dt * 7) spark(s.x + (Math.random() - 0.5) * 11, 0.3 + Math.random(), s.y + (Math.random() - 0.5) * 11, th.mote, 1, 0.12, 0.16, 0.25, 3);
     var wx = { vila: ['#ffc0d8', -0.3, 5], campos: ['#fff2b0', -0.15, 6], pantano: ['#d8ff6a', 0.25, 6], praia: ['#ffffff', 0.2, 4], ceu: ['#ffffff', -0.2, 6], caverna: ['#7fe9ff', 0.2, 5], castelo: ['#d29bff', 0.3, 5], torre: ['#5affb0', 0.5, 5], neve: ['#ffffff', -0.9, 14], montanha: ['#e8f0ff', -1.3, 10], floresta: ['#c8e06a', -0.35, 4], deserto: ['#f0d090', -0.1, 7], vulcao: ['#ff8a3c', 0.8, 7], ilha: ['#e8ffff', 0.5, 4], cristalia: ['#c9a0ff', -0.3, 5], abismo: ['#ff6ad0', 0.6, 6] }[map.theme || view];
     if (wx && Math.random() < dt * wx[2]) spark(s.x + (Math.random() - 0.5) * 12, wx[1] < 0 ? 3 : 0.2, s.y + (Math.random() - 0.5) * 12, wx[0], 1, 0.3, 0.16, wx[1], 3);
-    if (!cine && !away) bichinhos(map.theme || view, s);
+    if (!cine && !away && G.perf.parts >= 0.5) bichinhos(map.theme || view, s);
     drawShows(dt);
     drawParts(dt, H);
     clima(th);
