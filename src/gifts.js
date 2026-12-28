@@ -200,5 +200,5 @@
   G.bus.on('map', ouvir);
   G.cloud.onUser(function () { if (G.state && G.state.mapId) setTimeout(ouvir, 3000); });
 
-  G.gifts = { panel: panel, aplicar: aplicar };
+  G.gifts = { pendencias: function () { return pendentes().length + Object.keys(convites).length; }, panel: panel, aplicar: aplicar };
 })();

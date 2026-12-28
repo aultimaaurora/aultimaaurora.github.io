@@ -303,7 +303,7 @@
     el('div', 'card', 'Viagem rápida para áreas que você já visitou. No mapa pequeno: roxo é caminho, amarelo é baú, azul é personagem.', c);
     var grid = el('div', 'grid', null, c);
     Object.keys(G.data.maps).forEach(function (id) {
-      if (id === 'arena' || G.data.maps[id].lair || G.data.maps[id].route) return;
+      if (id === 'arena' || G.data.maps[id].lair || G.data.maps[id].route || G.data.maps[id].livre) return;
       var seen = id === 'vila' || G.state.flags['visit_' + id];
       var b = btn((G.state.mapId === id ? '📍 ' : seen ? '' : '🔒 ') + (seen ? G.data.lore.areas[id].name : 'Não descoberto'), function () {
         closePanel(); G.engine.changeMap(id);

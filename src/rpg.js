@@ -23,7 +23,7 @@
     var s = G.state;
     if (!s) return;
     var id = s.mapId, m = G.data.maps[id], a = G.data.lore.areas[id];
-    if (!m || !a || m.route || m.lair || id === 'vila' || id === 'arena' || id === 'evento' || s.flags['desc_' + id]) return;
+    if (!m || !a || m.route || m.lair || m.livre || id === 'vila' || id === 'arena' || id === 'evento' || s.flags['desc_' + id]) return;
     s.flags['desc_' + id] = true;
     premio(50);
     setTimeout(function () { faixa('NOVA REGIÃO', a.name + '  ·  +50 de ouro', 'regiao'); }, 900);
@@ -76,7 +76,7 @@
   }
   setInterval(presente, 5000);
 
-  G.rpg = { init: function () { G.ui.addPanel('contratos', '📜 Contratos', painelContratos); G.ui.addPanel('bestiario', '📖 Bestiário', function (c) {
+  G.rpg = { init: function () { G.livre.init(); G.ui.addPanel('contratos', '📜 Contratos', painelContratos); G.ui.addPanel('bestiario', '📖 Bestiário', function (c) {
     var s = G.state, vistos = s.bestiario || {}, todos = Object.keys(G.data.monsters);
     var achados = todos.filter(function (id) { return vistos[id]; });
     c.textContent = '';
