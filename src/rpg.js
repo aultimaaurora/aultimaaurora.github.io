@@ -61,6 +61,7 @@
   function presente() {
     var s = G.state;
     if (!s || !document.querySelector('.hud') || document.querySelector('.dialog, .cinema, .tutorial, .faixa, .layer') || (G.cut && G.cut.cam())) return;
+    if (s.inventory && s.inventory.pocao) { s.inventory.potion = (s.inventory.potion || 0) + s.inventory.pocao; delete s.inventory.pocao; G.save(); } /* poções gravadas com o nome errado */
     var d = new Date(), dia = hoje();
     if (s.diario && s.diario.dia === dia) return;
     d.setDate(d.getDate() - 1);
@@ -68,7 +69,7 @@
     var seq = s.diario && s.diario.dia === ontem ? Math.min(7, s.diario.seq + 1) : 1, ouro = 40 * seq + 8 * s.level;
     s.diario = { dia: dia, seq: seq };
     s.inventory = s.inventory || {};
-    s.inventory.pocao = (s.inventory.pocao || 0) + (seq === 7 ? 3 : 1);
+    s.inventory.potion = (s.inventory.potion || 0) + (seq === 7 ? 3 : 1);
     premio(ouro);
     G.sound.play('chest');
     faixa('PRESENTE DO DIA ' + seq + ' DE 7', '+' + ouro + ' de ouro e ' + (seq === 7 ? '3 poções' : '1 poção'), 'regiao');

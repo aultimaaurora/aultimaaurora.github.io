@@ -106,7 +106,7 @@
     if (selo) ouro += 100 + nivel * 15;
     s.gold += ouro;
     G.prog.addXp(xp);
-    if (t === 'tesouro' || t === 'fera') G.prog.addItem('pocao', t === 'fera' ? 2 : 1);
+    if (t === 'tesouro' || t === 'fera') G.prog.addItem('potion', t === 'fera' ? 2 : 1);
     G.sound.play('chest');
     avisar((selo ? '🏅 Selo de Explorador! ' : TIPOS[t][0] + ' ' + TIPOS[t][1] + ' concluído! ') + '+' + ouro + ' de ouro e ' + xp + ' XP');
     G.bus.emit('stats');
