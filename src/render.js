@@ -263,6 +263,39 @@
     return true;
   }
 
+  /* ---------- modelos prontos (KayKit, CC0): ver modelos.js ---------- */
+  var lidos = {};
+  function lerModelo(nome) {
+    if (lidos[nome]) return lidos[nome];
+    var bruto = atob(G.modelos[nome].d), n = bruto.length / 9, pos = new Float32Array(n * 3), cor = new Float32Array(n * 3);
+    for (var i = 0; i < n; i++) for (var e = 0; e < 3; e++) {
+      var v = bruto.charCodeAt(i * 9 + e * 2) | (bruto.charCodeAt(i * 9 + e * 2 + 1) << 8);
+      pos[i * 3 + e] = (v > 32767 ? v - 65536 : v) / 30000;
+      cor[i * 3 + e] = bruto.charCodeAt(i * 9 + 6 + e) / 255;
+    }
+    return (lidos[nome] = { n: n, pos: pos, cor: cor, tam: G.modelos[nome].t });
+  }
+  /* coloca o modelo no mapa: base em (x, y, z), com largura sx, altura sy e fundo sz */
+  function modelo(o, nome, x, y, z, sx, sy, sz, giro, pintar) {
+    var m = lerModelo(nome), cs = Math.cos(giro || 0), sn = Math.sin(giro || 0);
+    for (var t = 0; t < m.n; t += 3) {
+      var p = [], c = null;
+      for (var k = 0; k < 3; k++) {
+        var i = (t + k) * 3, px = m.pos[i] * sx, pz = m.pos[i + 2] * sz;
+        p.push([x + px * cs + pz * sn, y + m.pos[i + 1] * sy, z - px * sn + pz * cs]);
+      }
+      c = [m.cor[t * 3], m.cor[t * 3 + 1], m.cor[t * 3 + 2]];
+      if (pintar) c = pintar(c, (m.pos[t * 3 + 1] + m.pos[t * 3 + 4] + m.pos[t * 3 + 7]) / 3);
+      tri(o, p[0], p[1], p[2], c);
+    }
+  }
+  /* troca a cor mantendo o claro e o escuro do modelo */
+  function pintura(hex, base) {
+    var a = color(hex);
+    return function (c) { var l = Math.max(0.6, Math.min(1.35, (c[0] + c[1] + c[2]) / base)); return [a[0] * l, a[1] * l, a[2] * l]; };
+  }
+  var TELHAS = ['red', 'blue', 'yellow', 'green'];
+
   var bound = null, uA = -1, uG = -1, uC = null;
   function bind(m) {
     if (bound === m) return;
@@ -1555,12 +1588,22 @@
         if (id === 'castelo' && !out && r > 0.9) decor.push({ x: x + 0.5, z: y + 0.5, y: hh + 0.5, c: '#c77bff', torch: 1 });
       } else if (t === 'T') {
         var tx = x + 0.5 + (r - 0.5) * 0.2, tz = y + 0.5 + (rnd(x, y, 2) - 0.5) * 0.2, s = 0.85 + rnd(x, y, 3) * 0.5;
-        frustum(d, tx, 0, tz, 0.19, 0.09, 0.62 * s, 6, color('#6e4526'));
+        var bonito = G.modelos && G.perf.parts >= 0.55;
+        if (!bonito) frustum(d, tx, 0, tz, 0.19, 0.09, 0.62 * s, 6, color('#6e4526'));
         var copa0 = d.length;
         var leaf = id === 'floresta' ? (r > 0.86 ? '#2a8f80' : r > 0.45 ? '#1f7350' : '#1a6448') : id === 'vila' ? (r > 0.78 ? '#ee8a62' : r > 0.4 ? '#2f8a58' : '#3f9a50') : id === 'cristalia' ? (r > 0.5 ? '#9a6aff' : '#4ad8e8') : id === 'ilha' ? '#2fae8a' : id === 'ceu' ? (r > 0.5 ? '#ffc0d8' : '#8ae08a') : id === 'montanha' ? '#2f6a4a' : id === 'neve' ? '#cfe8f2' : id === 'praia' ? '#3fae6a' : id === 'campos' ? (r > 0.7 ? '#e0a23a' : '#5fae3f') : id === 'pantano' ? '#4f6f3a' : id === 'vila' ? (r > 0.75 ? '#f08a6a' : '#4aa84a') : (r > 0.8 ? '#2f8f7a' : '#2e7d3e');
         /* dois tipos misturados: árvore de copa redonda e pinheiro em camadas */
         var copa = { floresta: 0.35, vila: 0.8, campos: 0.85, ceu: 0.9, praia: 0.7, ilha: 0.8, pantano: 0.6, cristalia: 0.4, caverna: 0, neve: 0, montanha: 0, abismo: 0.2, castelo: 0.2, torre: 0 }[id];
-        if (rnd(x, y, 11) < (copa == null ? 0.4 : copa)) {
+        if (bonito) {
+          var folha = pintura(leaf, 1.25), giro = r * 6.28, qual = rnd(x, y, 11);
+          var seca = id === 'abismo' || id === 'torre' || id === 'castelo' ? 0.75 : id === 'pantano' || id === 'caverna' ? 0.35 : 0.04;
+          if (rnd(x, y, 13) < seca) modelo(d, r > 0.5 ? 'tree_dead_medium' : 'tree_dead_large', tx, 0, tz, 1.05 * s, 1.75 * s, 0.7 * s, giro);
+          else if (qual < (copa == null ? 0.4 : copa)) {
+            modelo(d, qual < 0.12 ? 'tree_single_A' : 'tree_single_B', tx, 0, tz, 1.12 * s, 1.75 * s, 1.12 * s, giro,
+              function (c) { return c[1] > c[0] * 1.08 ? folha(c) : c; });
+          } else modelo(d, qual > 0.7 ? 'tree_pine_yellow_large' : 'tree_pine_orange_medium', tx, 0, tz, 1.05 * s, 1.9 * s, 1.05 * s, giro,
+            function (c, alto) { return alto > 0.2 ? folha(c) : c; });
+        } else if (rnd(x, y, 11) < (copa == null ? 0.4 : copa)) {
           var g = r * 6, leve = out ? 5 : 7;
           bolha(d, tx, 0.95 * s, tz, 0.5 * s, 0.42 * s, 0.5 * s, leaf, g, 0.3, false, leve, 4);
           bolha(d, tx - 0.24 * s, 0.78 * s, tz + 0.14 * s, 0.3 * s, 0.26 * s, 0.3 * s, leaf, g + 1, 0.3, false, 6, 4);
@@ -1578,9 +1621,15 @@
       } else if (t === 'R') {
         var rc = { vulcao: '#4a3230', deserto: '#c98a4a', montanha: '#857a70', cristalia: '#7a6ac0', abismo: '#3a2050', ceu: '#c8d0e8', ilha: '#c87a6a', neve: '#a8b8d0' }[id] || '#9c978c';
         /* pedregulho: uma pedra grande facetada e duas menores encostadas */
-        bolha(d, x + 0.5, 0.24 + r * 0.1, y + 0.48, 0.44, 0.4 + r * 0.22, 0.42, rc, r * 6, 0.45, true, 7, 4);
-        bolha(d, x + 0.2 + r * 0.1, 0.1, y + 0.72, 0.2, 0.18, 0.19, rc, r * 9, 0.5, true, 5, 3);
-        bolha(d, x + 0.8, 0.09, y + 0.3 + r * 0.3, 0.17, 0.15, 0.17, rc, r * 13, 0.5, true, 5, 3);
+        if (G.modelos && G.perf.parts >= 0.55) {
+          var pedra = pintura(rc, 1.6);
+          modelo(d, r > 0.5 ? 'rock_single_E' : 'rock_single_C', x + 0.5, 0, y + 0.48, 0.98, 0.55 + r * 0.35, 0.92, r * 6, pedra);
+          modelo(d, 'rock_single_B', x + 0.22 + r * 0.1, 0, y + 0.74, 0.42, 0.26, 0.4, r * 9, pedra);
+        } else {
+          bolha(d, x + 0.5, 0.24 + r * 0.1, y + 0.48, 0.44, 0.4 + r * 0.22, 0.42, rc, r * 6, 0.45, true, 7, 4);
+          bolha(d, x + 0.2 + r * 0.1, 0.1, y + 0.72, 0.2, 0.18, 0.19, rc, r * 9, 0.5, true, 5, 3);
+          bolha(d, x + 0.8, 0.09, y + 0.3 + r * 0.3, 0.17, 0.15, 0.17, rc, r * 13, 0.5, true, 5, 3);
+        }
         if (id === 'floresta' || id === 'vila' || id === 'campos' || id === 'pantano') bolha(d, x + 0.45, 0.55 + r * 0.3, y + 0.46, 0.27, 0.1, 0.26, '#5f9a3f', r * 4, 0.5, true, 6, 3);
       } else if (t === ',') {
         /* capim alto em duas moitas cheias, com folhas abertas */
@@ -1602,7 +1651,11 @@
     linhas.push(d.length / 10);
     if (serra && !map.lair) serra.horizonte(d);
     {
-      houses.forEach(function (h) {
+      houses.forEach(function (h, hi) {
+        if (G.modelos && G.perf.parts >= 0.55) {
+          modelo(d, 'building_home_' + (h[2] > 5 ? 'B' : 'A') + '_' + TELHAS[hi % 4], h[0] + h[2] / 2, 0, h[1] + h[3] / 2, h[2] * 0.98, 2.7, h[3] * 1.06, 0);
+          return;
+        }
         var x0 = h[0], z0 = h[1], x1 = x0 + h[2], z1 = z0 + h[3], rc = color(h[4]), mz = (z0 + z1) / 2;
         box(d, x0 + 0.1, 0, z0 + 0.1, x1 - 0.1, 1.15, z1 - 0.1, color('#f0dcbb'));
         quad(d, [x0 - 0.15, 1.1, z1 + 0.15], [x1 + 0.15, 1.1, z1 + 0.15], [x1 + 0.15, 2.2, mz], [x0 - 0.15, 2.2, mz], rc);
@@ -1634,7 +1687,8 @@
         box(d, x1 - 1.1, 1.5, mz - 0.5, x1 - 0.75, 2.45, mz - 0.15, color('#8a6a5c'));
       });
       map.lamps.forEach(function (p) {
-        frustum(d, p[0] + 0.5, 0, p[1] + 0.5, 0.07, 0.05, 1.1, 6, color('#4a3728'));
+        if (G.modelos && G.perf.parts >= 0.55) modelo(d, 'post_lantern', p[0] + 0.5, 0, p[1] + 0.5, 0.34, 1.65, 0.8, 1.5708);
+        else frustum(d, p[0] + 0.5, 0, p[1] + 0.5, 0.07, 0.05, 1.1, 6, color('#4a3728'));
         decor.push({ x: p[0] + 0.5, z: p[1] + 0.5, y: 1.22, c: '#ffcf5a', torch: 1 });
       });
     }
