@@ -1,6 +1,6 @@
 /* gera o index.html a partir de src/  (uso: node build.js) */
 const fs = require('fs');
-const order = 'core modelos personagens icons sound cloud lore progression gear classes monsters maps chapters mountain travel journey shop perf render pets combat loot engine voice cutscene ui admin online petui event social clans gifts ban missions arena update rpg livre main'.split(' ');
+const order = 'core modelos personagens icons sound cloud lore progression gear classes monsters maps chapters mountain travel journey shop perf render pets combat loot engine voice cutscene ui admin online petui event social clans gifts discord ban missions arena update rpg livre main'.split(' ');
 const css = fs.readFileSync('src/style.css', 'utf8');
 // a versão muda sempre que o conteúdo do jogo muda
 const version = require('crypto').createHash('sha256').update([...order.map(f => 'src/' + f + '.js'), 'src/style.css', 'firebase-config.js', 'build.js', 'sw.js'].map(f => fs.readFileSync(f, 'utf8')).join('')).digest('hex').slice(0, 12);

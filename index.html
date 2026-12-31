@@ -483,10 +483,10 @@ html,body{overflow:hidden}
 .menu [data-m]{order:250}
 .menu .h1{order:0}.menu [data-m="mochila"]{order:1}.menu [data-m="equip"]{order:2}.menu [data-m="atributos"]{order:3}.menu [data-m="classes"]{order:4}.menu [data-m="poderes"]{order:5}.menu [data-m="pets"]{order:6}.menu [data-m="visual"]{order:7}
 .menu .h2{order:100}.menu [data-m="jornada"]{order:101}.menu [data-m="livre"]{order:101}.menu [data-m="missoes"]{order:102}.menu [data-m="contratos"]{order:103}.menu [data-m="mapa"]{order:104}.menu [data-m="bestiario"]{order:105}.menu [data-m="baus"]{order:106}.menu [data-m="loja"]{order:107}
-.menu .h3{order:200}.menu [data-m="chat"]{order:201}.menu [data-m="cla"]{order:202}.menu [data-m="rank"]{order:203}.menu [data-m="arena"]{order:204}.menu [data-m="sala"]{order:205}.menu [data-m="mercado"]{order:206}.menu [data-m="correio"]{order:207}
+.menu .h3{order:200}.menu [data-m="chat"]{order:201}.menu [data-m="cla"]{order:202}.menu [data-m="rank"]{order:203}.menu [data-m="arena"]{order:204}.menu [data-m="sala"]{order:205}.menu [data-m="mercado"]{order:206}.menu [data-m="correio"]{order:207}.menu [data-m="discord"]{order:208}
 .menu [data-m="graficos"]{order:299}.menu [data-m="ajuda"]{order:300}
 #app .menu [data-m="jornada"],#app .menu [data-m="livre"],#app .menu [data-m="missoes"],#app .menu [data-m="contratos"],#app .menu [data-m="mapa"],#app .menu [data-m="bestiario"],#app .menu [data-m="baus"],#app .menu [data-m="loja"]{--a:#2f9a6a;--b:#14503f;--c:#8ff0c0}
-#app .menu [data-m="chat"],#app .menu [data-m="cla"],#app .menu [data-m="rank"],#app .menu [data-m="arena"],#app .menu [data-m="sala"],#app .menu [data-m="mercado"],#app .menu [data-m="correio"],#app .menu [data-m="cla"],#app .menu [data-m="rank"]{--a:#3f78d8;--b:#1f3578;--c:#a8ccff}
+#app .menu [data-m="chat"],#app .menu [data-m="cla"],#app .menu [data-m="rank"],#app .menu [data-m="arena"],#app .menu [data-m="sala"],#app .menu [data-m="mercado"],#app .menu [data-m="correio"],#app .menu [data-m="discord"],#app .menu [data-m="cla"],#app .menu [data-m="rank"]{--a:#3f78d8;--b:#1f3578;--c:#a8ccff}
 #app .menu [data-m="graficos"],#app .menu [data-m="ajuda"]{--a:#6a5a9a;--b:#332a58;--c:#c0b0f0}
 #app .menu .close{order:999;grid-column:span 5;min-height:40px;aspect-ratio:auto;flex-direction:row;background:linear-gradient(#ff7a7a,#b82a48);border-color:#ffc0c0}
 @media (orientation:portrait){#app .menu{grid-template-columns:repeat(4,1fr)}#app .menu .close{grid-column:1/-1}}
@@ -516,7 +516,7 @@ html,body{overflow:hidden}
 </style>
 <div id="app"></div>
 <script src="firebase-config.js"></script>
-<script>window.APP_VERSION = '74f87b7a2504';</script>
+<script>window.APP_VERSION = '3a9a01c6abc6';</script>
 <script>if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' });</script>
 <script>
 /* core.js: espaco global G, barramento de eventos, estado e salvamento */
@@ -9160,16 +9160,19 @@ G.personagens = {"Knight":{"alto":2.314,"n":19,"mao":18,"cab":0,"maoP":[-0.8831,
   function db(p) { return G.cloud.db.ref(p); }
   function inteiro(v, min, max, padrao) { v = Math.floor(Number(v)); return v >= min ? Math.min(v, max) : padrao; }
 
-  /* aplica um presente; devolve o texto, ou null se não deu agora (mochila cheia) */
+  /* aplica um presente; devolve o texto, ou null se não deu agora (mochila cheia ou ouro insuficiente) */
   function aplicar(g) {
-    var s = G.state, id = String(g.id || ''), n;
+    var s = G.state, id = String(g.id || ''), n, preco = inteiro(g.cost, 1, 1e8, 0);
+    /* compras feitas no bot do Discord: o ouro é cobrado aqui */
+    if (g.type === 'cobranca') { n = inteiro(g.n, 1, 1e8, 0); if (s.gold < n) return null; s.gold -= n; return n + ' de ouro cobrados pelo presente no Discord'; }
+    if (s.gold < preco) return null;
     if (g.type === 'gold') { n = inteiro(g.n, 1, 1e8, 0); s.gold += n; return n + ' de ouro'; }
     if (g.type === 'xp') { n = inteiro(g.n, 1, 1e8, 0); G.prog.addXp(n); return n + ' de XP'; }
     if (g.type === 'level') { n = inteiro(g.n, 1, 99, 1); s.level = Math.min(G.data.progression.maxLevel, s.level + n); s.xp = 0; G.prog.recalcStats(); return n + ' nível(is)'; }
     if (g.type === 'item') {
       var it = G.data.progression.items[id];
       if (!it) return '';
-      n = inteiro(g.n, 1, 999, 1); G.prog.addItem(id, n); return n + 'x ' + it.name;
+      n = inteiro(g.n, 1, 999, 1); G.prog.addItem(id, n); s.gold -= preco; return n + 'x ' + it.name + (preco ? ' (-' + preco + ' de ouro)' : '');
     }
     if (g.type === 'pet') {
       var sp = G.pets.species[id];
@@ -9184,7 +9187,7 @@ G.personagens = {"Knight":{"alto":2.314,"n":19,"mao":18,"cab":0,"maoP":[-0.8831,
   function receber(g) {
     var txt = aplicar(g);
     if (txt === null) return false;
-    if (txt) { G.ui.toast('🎁 Presente recebido: ' + txt + '!'); G.sound.play('chest'); }
+    if (txt) { G.ui.toast((g.type === 'cobranca' ? '🪙 ' : '🎁 Presente recebido: ') + txt + '!'); G.sound.play('chest'); }
     G.save(); G.ui.refresh();
     return true;
   }
@@ -9200,9 +9203,10 @@ G.personagens = {"Knight":{"alto":2.314,"n":19,"mao":18,"cab":0,"maoP":[-0.8831,
     if (g.type === 'gold') return n + ' de ouro';
     if (g.type === 'xp') return n + ' de XP';
     if (g.type === 'level') return n + ' nível(is)';
-    if (g.type === 'item') return n + 'x ' + nome;
+    if (g.type === 'item') return n + 'x ' + nome + (g.cost ? ' · custa ' + Math.floor(Number(g.cost)) + ' de ouro' : '');
     if (g.type === 'pet') return 'Pet ' + nome;
     if (g.type === 'class') return 'Classe ' + nome;
+    if (g.type === 'cobranca') return 'Cobrança de ' + n + ' de ouro (presente no Discord)';
     return nome || 'Presente';
   }
   function pendentes() {
@@ -9225,7 +9229,7 @@ G.personagens = {"Knight":{"alto":2.314,"n":19,"mao":18,"cab":0,"maoP":[-0.8831,
       delete pegando[k];
       if (!fila[k]) return;
       if (existe) {
-        if (!receber(f.g)) { G.ui.toast('Mochila de pets cheia. Libere espaço e tente de novo.'); return; }
+        if (!receber(f.g)) { G.ui.toast(f.g.type === 'pet' ? 'Mochila de pets cheia. Libere espaço e tente de novo.' : 'Ouro insuficiente para pegar isso agora.'); return; }
         if (f.todos) { s.flags = s.flags || {}; s.flags['gift_' + k] = true; G.save(); } else ref.remove().catch(function () {});
       }
       delete fila[k];
@@ -9254,6 +9258,10 @@ G.personagens = {"Knight":{"alto":2.314,"n":19,"mao":18,"cab":0,"maoP":[-0.8831,
       el('button', 'btn buy', 'Pegar', line).onclick = function () { pegar(k); };
     });
   }
+  /* cobranças saem sozinhas assim que houver ouro */
+  function cobrar() {
+    Object.keys(fila).forEach(function (k) { var g = fila[k].g; if (g.type === 'cobranca' && G.state && G.state.gold >= Math.floor(Number(g.n))) pegar(k); });
+  }
   var avisou = 0;
   function chegou() {
     avisar();
@@ -9262,9 +9270,10 @@ G.personagens = {"Knight":{"alto":2.314,"n":19,"mao":18,"cab":0,"maoP":[-0.8831,
   function ouvir() {
     if (!G.state) return;
     G.ui.addPanel('correio', '📬 Correio', correio);
+    cobrar();
     if (ouvindo || !uid()) return;
     ouvindo = true;
-    db('gifts/to/' + uid()).on('child_added', function (x) { fila[x.key] = { g: x.val() || {} }; chegou(); }, function () {});
+    db('gifts/to/' + uid()).on('child_added', function (x) { fila[x.key] = { g: x.val() || {} }; chegou(); cobrar(); }, function () {});
     db('gifts/all').on('child_added', function (x) {
       var g = x.val() || {};
       if (Date.now() - (Number(g.ts) || 0) < VALIDADE) { fila[x.key] = { g: g, todos: true }; chegou(); }
@@ -9345,6 +9354,42 @@ G.personagens = {"Knight":{"alto":2.314,"n":19,"mao":18,"cab":0,"maoP":[-0.8831,
   G.cloud.onUser(function () { if (G.state && G.state.mapId) setTimeout(ouvir, 3000); });
 
   G.gifts = { pendencias: function () { return pendentes().length + Object.keys(convites).length; }, panel: panel, aplicar: aplicar };
+})();
+
+</script>
+<script>
+/* discord.js: código para ligar a conta do jogo ao bot do Discord (/vincular) */
+(function () {
+  'use strict';
+  var G = window.G;
+
+  function el(tag, cls, text, parent) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+  /* sem 0/O e 1/I, para ninguém errar ao digitar */
+  function gerar() {
+    var letras = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', n = window.crypto.getRandomValues(new Uint8Array(6));
+    G.state.discord = Array.prototype.map.call(n, function (b) { return letras[b % letras.length]; }).join('');
+    G.save();
+  }
+  function painel(c) {
+    c.textContent = '';
+    if (!G.online.gate(c)) return;
+    if (!G.state.discord) gerar();
+    var card = el('div', 'card gold', null, c);
+    el('h3', null, '💬 Ligar ao Discord', card);
+    el('p', null, 'No servidor, digite /vincular e preencha:', card);
+    el('p', null, 'heroi: ' + G.state.name, card);
+    el('h3', null, 'codigo: ' + G.state.discord, card);
+    el('p', 'status', 'Espere uns 10 segundos antes de usar. Não mostre o código para ninguém.', card);
+    el('button', 'btn', 'Gerar outro código', card).onclick = function () { gerar(); painel(c); };
+  }
+
+  G.bus.on('map', function () { G.ui.addPanel('discord', '💬 Discord', painel); });
 })();
 
 </script>

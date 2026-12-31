@@ -16,16 +16,19 @@
   function db(p) { return G.cloud.db.ref(p); }
   function inteiro(v, min, max, padrao) { v = Math.floor(Number(v)); return v >= min ? Math.min(v, max) : padrao; }
 
-  /* aplica um presente; devolve o texto, ou null se não deu agora (mochila cheia) */
+  /* aplica um presente; devolve o texto, ou null se não deu agora (mochila cheia ou ouro insuficiente) */
   function aplicar(g) {
-    var s = G.state, id = String(g.id || ''), n;
+    var s = G.state, id = String(g.id || ''), n, preco = inteiro(g.cost, 1, 1e8, 0);
+    /* compras feitas no bot do Discord: o ouro é cobrado aqui */
+    if (g.type === 'cobranca') { n = inteiro(g.n, 1, 1e8, 0); if (s.gold < n) return null; s.gold -= n; return n + ' de ouro cobrados pelo presente no Discord'; }
+    if (s.gold < preco) return null;
     if (g.type === 'gold') { n = inteiro(g.n, 1, 1e8, 0); s.gold += n; return n + ' de ouro'; }
     if (g.type === 'xp') { n = inteiro(g.n, 1, 1e8, 0); G.prog.addXp(n); return n + ' de XP'; }
     if (g.type === 'level') { n = inteiro(g.n, 1, 99, 1); s.level = Math.min(G.data.progression.maxLevel, s.level + n); s.xp = 0; G.prog.recalcStats(); return n + ' nível(is)'; }
     if (g.type === 'item') {
       var it = G.data.progression.items[id];
       if (!it) return '';
-      n = inteiro(g.n, 1, 999, 1); G.prog.addItem(id, n); return n + 'x ' + it.name;
+      n = inteiro(g.n, 1, 999, 1); G.prog.addItem(id, n); s.gold -= preco; return n + 'x ' + it.name + (preco ? ' (-' + preco + ' de ouro)' : '');
     }
     if (g.type === 'pet') {
       var sp = G.pets.species[id];
@@ -40,7 +43,7 @@
   function receber(g) {
     var txt = aplicar(g);
     if (txt === null) return false;
-    if (txt) { G.ui.toast('🎁 Presente recebido: ' + txt + '!'); G.sound.play('chest'); }
+    if (txt) { G.ui.toast((g.type === 'cobranca' ? '🪙 ' : '🎁 Presente recebido: ') + txt + '!'); G.sound.play('chest'); }
     G.save(); G.ui.refresh();
     return true;
   }
@@ -56,9 +59,10 @@
     if (g.type === 'gold') return n + ' de ouro';
     if (g.type === 'xp') return n + ' de XP';
     if (g.type === 'level') return n + ' nível(is)';
-    if (g.type === 'item') return n + 'x ' + nome;
+    if (g.type === 'item') return n + 'x ' + nome + (g.cost ? ' · custa ' + Math.floor(Number(g.cost)) + ' de ouro' : '');
     if (g.type === 'pet') return 'Pet ' + nome;
     if (g.type === 'class') return 'Classe ' + nome;
+    if (g.type === 'cobranca') return 'Cobrança de ' + n + ' de ouro (presente no Discord)';
     return nome || 'Presente';
   }
   function pendentes() {
@@ -81,7 +85,7 @@
       delete pegando[k];
       if (!fila[k]) return;
       if (existe) {
-        if (!receber(f.g)) { G.ui.toast('Mochila de pets cheia. Libere espaço e tente de novo.'); return; }
+        if (!receber(f.g)) { G.ui.toast(f.g.type === 'pet' ? 'Mochila de pets cheia. Libere espaço e tente de novo.' : 'Ouro insuficiente para pegar isso agora.'); return; }
         if (f.todos) { s.flags = s.flags || {}; s.flags['gift_' + k] = true; G.save(); } else ref.remove().catch(function () {});
       }
       delete fila[k];
@@ -110,6 +114,10 @@
       el('button', 'btn buy', 'Pegar', line).onclick = function () { pegar(k); };
     });
   }
+  /* cobranças saem sozinhas assim que houver ouro */
+  function cobrar() {
+    Object.keys(fila).forEach(function (k) { var g = fila[k].g; if (g.type === 'cobranca' && G.state && G.state.gold >= Math.floor(Number(g.n))) pegar(k); });
+  }
   var avisou = 0;
   function chegou() {
     avisar();
@@ -118,9 +126,10 @@
   function ouvir() {
     if (!G.state) return;
     G.ui.addPanel('correio', '📬 Correio', correio);
+    cobrar();
     if (ouvindo || !uid()) return;
     ouvindo = true;
-    db('gifts/to/' + uid()).on('child_added', function (x) { fila[x.key] = { g: x.val() || {} }; chegou(); }, function () {});
+    db('gifts/to/' + uid()).on('child_added', function (x) { fila[x.key] = { g: x.val() || {} }; chegou(); cobrar(); }, function () {});
     db('gifts/all').on('child_added', function (x) {
       var g = x.val() || {};
       if (Date.now() - (Number(g.ts) || 0) < VALIDADE) { fila[x.key] = { g: g, todos: true }; chegou(); }
